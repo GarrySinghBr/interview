@@ -1,0 +1,266 @@
+{
+  "id": "aggregation",
+  "title": "3. Aggregation and GROUP BY",
+  "level": "Basics",
+  "summary": "COUNT/SUM/AVG/MIN/MAX, GROUP BY, HAVING, FILTER, conditional aggregation. The interview's first two questions live here.",
+  "lesson": "```sql\nSELECT shop_id,\n       COUNT(*)                         AS orders,          -- rows\n       COUNT(DISTINCT customer_id)      AS customers,       -- unique non-null values\n       SUM(total_price)                 AS gmv,\n       ROUND(AVG(total_price), 2)       AS aov,\n       COUNT(*) FILTER (WHERE status = 'refunded') AS refunded   -- Postgres conditional count\nFROM orders\nWHERE NOT is_test                       -- filter ROWS before grouping\nGROUP BY shop_id\nHAVING COUNT(*) > 100                   -- filter GROUPS after aggregating\nORDER BY gmv DESC;\n```\n\nRules of thumb:\n- Every non-aggregated column in SELECT must be in GROUP BY. (`GROUP BY 1, 2` refers to SELECT positions.)\n- `COUNT(*)` counts rows, `COUNT(col)` counts non-NULL values, `COUNT(DISTINCT col)` counts unique non-NULL values.\n- Percentages: `ROUND(100.0 * part / total, 1)`. The `100.0` avoids integer division.\n- Portable conditional aggregation: `SUM(CASE WHEN cond THEN 1 ELSE 0 END)`; Postgres shortcut: `COUNT(*) FILTER (WHERE cond)`.",
+  "questions": [
+    {
+      "id": "a-01",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "count"
+      ],
+      "dataset": "store",
+      "prompt": "How many orders are there in total? Return one column `n`.",
+      "hints": [],
+      "solution": "SELECT COUNT(*) AS n FROM orders;",
+      "check": "unordered",
+      "explanation": "COUNT(*) counts rows. In the interview, say what that number includes (test orders, cancelled, duplicates...)."
+    },
+    {
+      "id": "a-02",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "group-by"
+      ],
+      "dataset": "store",
+      "prompt": "Count orders per `status`. Return `status`, `orders`, largest first.",
+      "hints": [
+        "GROUP BY status"
+      ],
+      "solution": "SELECT status, COUNT(*) AS orders FROM orders GROUP BY status ORDER BY orders DESC;",
+      "check": "unordered",
+      "explanation": "The classic GROUP BY. Expect this kind of warm-up as Q1."
+    },
+    {
+      "id": "a-03",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "sum",
+        "metrics"
+      ],
+      "dataset": "store",
+      "prompt": "Total GMV (sum of `total_price`) of **paid, non-test** orders. Return `gmv`.",
+      "hints": [],
+      "solution": "SELECT SUM(total_price) AS gmv FROM orders WHERE status = 'paid' AND NOT is_test;",
+      "check": "unordered",
+      "explanation": "Define GMV out loud: here \"sum of paid order totals, excluding test orders\". Different companies define GMV differently (include refunded? shipping? tax?), so stating your definition is the point."
+    },
+    {
+      "id": "a-04",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "avg",
+        "group-by"
+      ],
+      "dataset": "store",
+      "prompt": "Per channel: number of orders and average order value rounded to 2 decimals. Return `channel`, `orders`, `aov`. Exclude test orders.",
+      "hints": [
+        "ROUND(AVG(...), 2)"
+      ],
+      "solution": "SELECT channel, COUNT(*) AS orders, ROUND(AVG(total_price), 2) AS aov FROM orders WHERE NOT is_test GROUP BY channel;",
+      "check": "unordered",
+      "explanation": "AOV = average order value = revenue / orders."
+    },
+    {
+      "id": "a-05",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "count"
+      ],
+      "dataset": "store",
+      "prompt": "How many **distinct customers** have placed at least one order? (Guest orders have NULL customer_id.) Return `customers`.",
+      "hints": [
+        "COUNT(DISTINCT ...)"
+      ],
+      "solution": "SELECT COUNT(DISTINCT customer_id) AS customers FROM orders;",
+      "check": "unordered",
+      "explanation": "COUNT(DISTINCT col) ignores NULLs automatically, so guests aren't counted."
+    },
+    {
+      "id": "a-06",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "filter",
+        "null"
+      ],
+      "dataset": "store",
+      "prompt": "Return in **one row**: total orders `n`, number of guest orders `guest_orders` (NULL customer_id), and the guest percentage `pct_guest` rounded to 1 decimal.",
+      "hints": [
+        "COUNT(*) FILTER (WHERE ...)",
+        "Multiply by 100.0, not 100."
+      ],
+      "solution": "SELECT COUNT(*) AS n,\n       COUNT(*) FILTER (WHERE customer_id IS NULL) AS guest_orders,\n       ROUND(100.0 * COUNT(*) FILTER (WHERE customer_id IS NULL) / COUNT(*), 1) AS pct_guest\nFROM orders;",
+      "check": "unordered",
+      "explanation": "FILTER (or SUM(CASE...)) lets you compute several conditional counts in one pass. `100.0 *` avoids integer division. Alternative: `COUNT(*) - COUNT(customer_id)`."
+    },
+    {
+      "id": "a-07",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "having"
+      ],
+      "dataset": "store",
+      "prompt": "Which shops have **more than 600** non-test orders? Return `shop_id`, `orders`, largest first.",
+      "hints": [
+        "HAVING"
+      ],
+      "solution": "SELECT shop_id, COUNT(*) AS orders FROM orders WHERE NOT is_test GROUP BY shop_id HAVING COUNT(*) > 600 ORDER BY orders DESC;",
+      "check": "unordered",
+      "explanation": "WHERE filters rows before grouping; HAVING filters after. You can't write `WHERE COUNT(*) > 600`."
+    },
+    {
+      "id": "a-08",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "filter",
+        "metrics"
+      ],
+      "dataset": "store",
+      "prompt": "For each shop, compute the **refund rate**: % of non-test orders with status `refunded` or `partially_refunded`, rounded to 1 decimal. Return `shop_id`, `orders`, `refund_rate_pct`, highest rate first.",
+      "hints": [
+        "COUNT(*) FILTER (WHERE status IN (...))"
+      ],
+      "solution": "SELECT shop_id,\n       COUNT(*) AS orders,\n       ROUND(100.0 * COUNT(*) FILTER (WHERE status IN ('refunded', 'partially_refunded')) / COUNT(*), 1) AS refund_rate_pct\nFROM orders\nWHERE NOT is_test\nGROUP BY shop_id\nORDER BY refund_rate_pct DESC;",
+      "check": "unordered",
+      "explanation": "Conditional aggregation over a group. Mention whether cancelled/pending should be in the denominator; that's a definition question to ask the interviewer."
+    },
+    {
+      "id": "a-09",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "group-by"
+      ],
+      "dataset": "store",
+      "prompt": "Count orders by **channel and status** (a 2-D breakdown). Return `channel`, `status`, `orders`.",
+      "hints": [],
+      "solution": "SELECT channel, status, COUNT(*) AS orders FROM orders GROUP BY channel, status;",
+      "check": "unordered",
+      "explanation": "Grouping by multiple columns gives one row per combination."
+    },
+    {
+      "id": "a-10",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "filter",
+        "pivot"
+      ],
+      "dataset": "store",
+      "prompt": "Pivot it: one row per channel with columns `paid`, `refunded`, `cancelled` (counts of orders with that status).",
+      "hints": [
+        "One FILTER per column."
+      ],
+      "solution": "SELECT channel,\n       COUNT(*) FILTER (WHERE status = 'paid')      AS paid,\n       COUNT(*) FILTER (WHERE status = 'refunded')  AS refunded,\n       COUNT(*) FILTER (WHERE status = 'cancelled') AS cancelled\nFROM orders\nGROUP BY channel;",
+      "check": "unordered",
+      "explanation": "Conditional aggregation is how you pivot in SQL. The portable form is `SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END)`."
+    },
+    {
+      "id": "a-11",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "subquery",
+        "group-by"
+      ],
+      "dataset": "store",
+      "prompt": "Order-size distribution: how many orders have 1, 2, 3, ... line items? Return `items`, `orders`, sorted by items.",
+      "hints": [
+        "First count line items per order in a subquery."
+      ],
+      "solution": "SELECT items, COUNT(*) AS orders\nFROM (SELECT order_id, COUNT(*) AS items FROM order_line_items GROUP BY order_id) t\nGROUP BY items\nORDER BY items;",
+      "check": "ordered",
+      "explanation": "Aggregate twice: first to the order grain, then count orders per bucket. A \"histogram of a count\" is a very common exploration question."
+    },
+    {
+      "id": "a-12",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "median",
+        "stats"
+      ],
+      "dataset": "store",
+      "prompt": "Min, max and average `total_price` for paid orders, plus the **median** (Postgres: `percentile_cont`). Round avg and median to 2 decimals. Columns: `min_price`, `max_price`, `avg_price`, `median_price`.",
+      "hints": [
+        "percentile_cont(0.5) WITHIN GROUP (ORDER BY total_price)"
+      ],
+      "solution": "SELECT MIN(total_price) AS min_price,\n       MAX(total_price) AS max_price,\n       ROUND(AVG(total_price), 2) AS avg_price,\n       ROUND(percentile_cont(0.5) WITHIN GROUP (ORDER BY total_price)::numeric, 2) AS median_price\nFROM orders\nWHERE status = 'paid';",
+      "check": "unordered",
+      "explanation": "Mean vs median: order values are right-skewed (a few huge orders), so the median is often the better \"typical order\". `percentile_cont` returns double precision; cast to numeric to ROUND to 2 places."
+    },
+    {
+      "id": "a-13",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "null"
+      ],
+      "prompt": "A column has values 10, NULL, 20. What's `AVG(col)`?",
+      "choices": [
+        "10",
+        "15",
+        "NULL",
+        "30"
+      ],
+      "answer": 1,
+      "explanation": "AVG ignores NULLs: (10 + 20) / 2 = 15. If NULL should mean 0, the answer would be 10, and you must write AVG(COALESCE(col, 0))."
+    },
+    {
+      "id": "a-14",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "group-by"
+      ],
+      "prompt": "What's wrong with `SELECT shop_id, channel, COUNT(*) FROM orders GROUP BY shop_id;`?",
+      "choices": [
+        "Nothing",
+        "`channel` isn't aggregated or in GROUP BY, so Postgres errors",
+        "COUNT(*) needs a column",
+        "GROUP BY must come before FROM"
+      ],
+      "answer": 1,
+      "explanation": "Each SELECT column must be grouped or aggregated (Postgres allows an exception only for columns functionally dependent on a grouped primary key)."
+    },
+    {
+      "id": "a-15",
+      "type": "mcq",
+      "difficulty": "easy",
+      "tags": [
+        "count",
+        "null"
+      ],
+      "prompt": "`COUNT(customer_id)` vs `COUNT(*)` on `orders`: which is larger or equal?",
+      "choices": [
+        "COUNT(customer_id) >= COUNT(*)",
+        "COUNT(*) >= COUNT(customer_id)",
+        "Always equal",
+        "Depends on DISTINCT"
+      ],
+      "answer": 1,
+      "explanation": "COUNT(*) counts all rows; COUNT(col) skips NULLs, so it can only be equal or smaller. The difference = number of guest orders."
+    },
+    {
+      "id": "a-16",
+      "type": "short",
+      "difficulty": "medium",
+      "tags": [
+        "communication",
+        "metrics"
+      ],
+      "prompt": "The interviewer asks \"what's our revenue?\" What clarifying questions do you ask before writing SQL?",
+      "answer": "- Gross or net? (before/after refunds and discounts)\n- Which order statuses count? (exclude cancelled, pending, test orders?)\n- Time window and time zone? (UTC vs shop local time)\n- Currency: are amounts in mixed shop currencies? Do we need conversion?\n- Grain: per shop, per day, overall?\n- Duplicates: are there duplicate orders to remove?\nThen state the definition you'll use and check it with them."
+    }
+  ]
+}

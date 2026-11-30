@@ -1,0 +1,83 @@
+{
+  "id": "mock-a",
+  "title": "Mock interview A: merchant performance",
+  "level": "Mock",
+  "mode": "mock",
+  "timeLimitMin": 35,
+  "summary": "4 building questions on one dataset, timed at 35 minutes. Talk out loud as if Nolan were watching.",
+  "lesson": "**Setup:** the interviewer says: *\"Here's a dataset from a set of Shopify merchants. We'd like to understand how merchants are performing. Feel free to explore, ask questions, and use AI.\"*\n\nStart the timer, spend ~3 min orienting, then work Q1 -> Q4. Each question builds on the last. Try to finish Q1 and Q2 by minute 12.",
+  "questions": [
+    {
+      "id": "ma-1",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "mock",
+        "aggregation"
+      ],
+      "dataset": "store",
+      "prompt": "**Q1.** How many orders and how much GMV did each shop do in **2026**? Exclude test orders and cancelled/pending orders. Return `shop_id`, `orders`, `gmv`, highest GMV first.",
+      "hints": [
+        "Filter is_test and status in WHERE, then GROUP BY shop_id."
+      ],
+      "solution": "SELECT shop_id, COUNT(*) AS orders, SUM(total_price) AS gmv\nFROM orders\nWHERE NOT is_test AND status NOT IN ('cancelled', 'pending')\n  AND created_at >= '2026-01-01' AND created_at < '2027-01-01'\nGROUP BY shop_id\nORDER BY gmv DESC;",
+      "check": "unordered",
+      "explanation": "Say your definitions: excluded test/cancelled/pending; amounts are in each shop's currency, so comparing GMV across countries is approximate. (Bonus: noticing duplicate webhook orders and switching to a de-duplicated base, i.e. clean_orders, which would change counts slightly.)"
+    },
+    {
+      "id": "ma-2",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "mock",
+        "window"
+      ],
+      "dataset": "store",
+      "prompt": "**Q2.** Now break it down by **month** for 2026 and add each shop's **rank** within each month by GMV. Use clean_orders. Return `month`, `shop_id`, `gmv`, `rank_in_month`, only the top 3 per month.",
+      "hints": [
+        "Window function over an aggregated CTE."
+      ],
+      "solution": "WITH m AS (\n  SELECT date_trunc('month', created_at)::date AS month, shop_id, SUM(total_price) AS gmv\n  FROM clean_orders\n  WHERE created_at >= '2026-01-01'\n  GROUP BY 1, 2\n)\nSELECT month, shop_id, gmv, rank_in_month\nFROM (SELECT m.*, RANK() OVER (PARTITION BY month ORDER BY gmv DESC) AS rank_in_month FROM m) t\nWHERE rank_in_month <= 3\nORDER BY month, rank_in_month;",
+      "check": "unordered",
+      "explanation": "Aggregate to (month, shop), rank with a window partitioned by month, filter in an outer query."
+    },
+    {
+      "id": "ma-3",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "mock",
+        "date-spine",
+        "rolling"
+      ],
+      "dataset": "store",
+      "prompt": "**Q3.** The team thinks **shop 19** had an outage in March 2026. Show daily orders for shop 19 for **every** day of March 2026 (0 on days without orders) and a **7-day rolling average** (2 decimals). Return `day`, `orders`, `avg_7d`.",
+      "hints": [
+        "generate_series for the days",
+        "Shop filter in ON",
+        "AVG(...) OVER (ORDER BY day ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)"
+      ],
+      "solution": "WITH days AS (\n  SELECT generate_series(DATE '2026-02-22', DATE '2026-03-31', INTERVAL '1 day')::date AS day\n), daily AS (\n  SELECT d.day, COUNT(o.id) AS orders\n  FROM days d\n  LEFT JOIN clean_orders o ON o.created_at::date = d.day AND o.shop_id = 19\n  GROUP BY d.day\n), rolled AS (\n  SELECT day, orders,\n         ROUND(AVG(orders) OVER (ORDER BY day ROWS BETWEEN 6 PRECEDING AND CURRENT ROW), 2) AS avg_7d\n  FROM daily\n)\nSELECT * FROM rolled WHERE day >= '2026-03-01' ORDER BY day;",
+      "check": "ordered",
+      "explanation": "The reported hard question. Spine -> LEFT JOIN with the shop filter in ON -> COUNT(o.id) -> ROWS window. Start the spine 6 days early for a full window on Mar 1. Interpret: zero orders Mar 9-16, the average drops to 0 on Mar 15-16 and recovers after. Normal zero days exist (it's a small shop), so the *run* of 8 empty days is the signal."
+    },
+    {
+      "id": "ma-4",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "mock",
+        "growth"
+      ],
+      "dataset": "store",
+      "prompt": "**Q4.** Which shops had the biggest **month-over-month GMV growth** from September to October 2026 (clean_orders)? Return `shop_id`, `sep_gmv`, `oct_gmv`, `growth_pct` (1 decimal), highest first.",
+      "hints": [
+        "SUM(...) FILTER (WHERE month = Sep) and (WHERE month = Oct)",
+        "NULLIF(sep, 0)"
+      ],
+      "solution": "SELECT shop_id,\n       SUM(total_price) FILTER (WHERE created_at >= '2026-09-01' AND created_at < '2026-10-01') AS sep_gmv,\n       SUM(total_price) FILTER (WHERE created_at >= '2026-10-01' AND created_at < '2026-11-01') AS oct_gmv,\n       ROUND(100.0 * (SUM(total_price) FILTER (WHERE created_at >= '2026-10-01' AND created_at < '2026-11-01')\n                    - SUM(total_price) FILTER (WHERE created_at >= '2026-09-01' AND created_at < '2026-10-01'))\n             / NULLIF(SUM(total_price) FILTER (WHERE created_at >= '2026-09-01' AND created_at < '2026-10-01'), 0), 1) AS growth_pct\nFROM clean_orders\nWHERE created_at >= '2026-09-01' AND created_at < '2026-11-01'\nGROUP BY shop_id\nORDER BY growth_pct DESC NULLS LAST;",
+      "check": "unordered",
+      "explanation": "Conditional aggregation puts both months side by side (alternatively LAG over a monthly CTE). NULLIF guards divide-by-zero. Mention small-base effects: a small shop can show huge % growth."
+    }
+  ]
+}

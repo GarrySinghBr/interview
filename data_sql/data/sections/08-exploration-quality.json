@@ -1,0 +1,196 @@
+{
+  "id": "exploration-quality",
+  "title": "8. Exploring a dataset and data quality",
+  "level": "Interview",
+  "summary": "\"Explore a dataset in PostgreSQL\": orientation queries, NULL rates, duplicates, casing, orphans, reconciliation.",
+  "lesson": "The Shopify invite literally says *explore a dataset using SQL*. The first 3-5 minutes should be orientation, said out loud:\n\n1. **Size and range:** row counts, min/max dates per table.\n2. **Grain and keys:** is `id` unique? One row per what?\n3. **NULLs:** which columns have them and what do they mean (guest checkout?).\n4. **Categoricals:** distinct values and casing (`CA` vs `Ca`, `vip20` vs `VIP20`).\n5. **Weirdness:** duplicates, test rows, negative quantities, zero prices, orphaned keys, totals that don't reconcile.\n\nThen decide (and say) what you'll exclude. The practice dataset has each of these planted on purpose; the `clean_orders` view is one reasonable answer:\n```sql\nCREATE VIEW clean_orders AS\nSELECT DISTINCT ON (shop_id, customer_id, created_at, total_price) *\nFROM orders\nWHERE NOT is_test AND status NOT IN ('cancelled', 'pending')\nORDER BY shop_id, customer_id, created_at, total_price, id;\n```",
+  "questions": [
+    {
+      "id": "e-01",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "exploration"
+      ],
+      "dataset": "store",
+      "prompt": "Orientation: for `orders`, return `n` (rows), `first_order`, `last_order` (min/max created_at).",
+      "hints": [],
+      "solution": "SELECT COUNT(*) AS n, MIN(created_at) AS first_order, MAX(created_at) AS last_order FROM orders;",
+      "check": "unordered",
+      "explanation": "Data runs Jan 2025 to Oct 2026. Knowing the range tells you which months are partial."
+    },
+    {
+      "id": "e-02",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "exploration",
+        "grain"
+      ],
+      "dataset": "store",
+      "prompt": "Is `orders.id` unique? Return `rows`, `distinct_ids`.",
+      "hints": [],
+      "solution": "SELECT COUNT(*) AS rows, COUNT(DISTINCT id) AS distinct_ids FROM orders;",
+      "check": "unordered",
+      "explanation": "Equal counts = unique. A quick grain check you should do on any table before joining."
+    },
+    {
+      "id": "e-03",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "null",
+        "exploration"
+      ],
+      "dataset": "store",
+      "prompt": "NULL profile of `orders`: % of rows with NULL `customer_id`, NULL `discount_code`, and the count of test orders. Columns: `n`, `pct_guest`, `pct_no_discount`, `test_orders` (percentages 1 decimal).",
+      "hints": [],
+      "solution": "SELECT COUNT(*) AS n,\n       ROUND(100.0 * COUNT(*) FILTER (WHERE customer_id IS NULL) / COUNT(*), 1) AS pct_guest,\n       ROUND(100.0 * COUNT(*) FILTER (WHERE discount_code IS NULL) / COUNT(*), 1) AS pct_no_discount,\n       COUNT(*) FILTER (WHERE is_test) AS test_orders\nFROM orders;",
+      "check": "unordered",
+      "explanation": "A NULL can mean different things: guest checkout (expected), or a bug. Say which you think it is."
+    },
+    {
+      "id": "e-04",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "data-quality"
+      ],
+      "dataset": "store",
+      "prompt": "Show `discount_code` values with their counts, including NULL. Return `discount_code`, `orders`. What do you notice?",
+      "hints": [],
+      "solution": "SELECT discount_code, COUNT(*) AS orders FROM orders GROUP BY 1 ORDER BY 2 DESC;",
+      "check": "unordered",
+      "explanation": "`vip20` is lowercase while others are uppercase. If you GROUP BY the raw value you'd split one campaign. Normalise with upper()."
+    },
+    {
+      "id": "e-05",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "duplicates"
+      ],
+      "dataset": "store",
+      "prompt": "**Find duplicate orders**: same shop, customer, timestamp and total. Return `shop_id`, `customer_id`, `created_at`, `total_price`, `copies`, `ids` (array of ids), top 10 by copies.",
+      "hints": [
+        "GROUP BY all four, HAVING COUNT(*) > 1"
+      ],
+      "solution": "SELECT shop_id, customer_id, created_at, total_price, COUNT(*) AS copies, array_agg(id ORDER BY id) AS ids\nFROM orders\nGROUP BY 1, 2, 3, 4\nHAVING COUNT(*) > 1\nORDER BY copies DESC, created_at\nLIMIT 10;",
+      "check": "ordered",
+      "explanation": "GROUP BY the columns that define \"the same thing\", HAVING COUNT(*) > 1. `array_agg` shows which ids collide (here: id and id+100000, a double-fired webhook)."
+    },
+    {
+      "id": "e-06",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "duplicates"
+      ],
+      "dataset": "store",
+      "prompt": "How many orders would de-duplication remove? Return `total`, `distinct_orders`, `duplicates`.",
+      "hints": [],
+      "solution": "SELECT COUNT(*) AS total,\n       COUNT(DISTINCT (shop_id, customer_id, created_at, total_price)) AS distinct_orders,\n       COUNT(*) - COUNT(DISTINCT (shop_id, customer_id, created_at, total_price)) AS duplicates\nFROM orders;",
+      "check": "unordered",
+      "explanation": "COUNT(DISTINCT (a, b, c)) counts distinct row-tuples in Postgres. Quantifying the impact (\"~75 dupes, ~0.6%\") is better than just saying \"there are duplicates\"."
+    },
+    {
+      "id": "e-07",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "duplicates",
+        "distinct-on"
+      ],
+      "dataset": "store",
+      "prompt": "De-duplicate with `DISTINCT ON`: keep the **lowest id** for each (shop_id, customer_id, created_at, total_price). Return the count of remaining rows as `n`.",
+      "hints": [
+        "ORDER BY must start with the DISTINCT ON columns."
+      ],
+      "solution": "SELECT COUNT(*) AS n FROM (\n  SELECT DISTINCT ON (shop_id, customer_id, created_at, total_price) id\n  FROM orders\n  ORDER BY shop_id, customer_id, created_at, total_price, id\n) t;",
+      "check": "unordered",
+      "explanation": "DISTINCT ON (keys) keeps the first row per key according to ORDER BY, which must start with the same keys. Portable alternative: ROW_NUMBER() ... WHERE rn = 1."
+    },
+    {
+      "id": "e-08",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "data-quality"
+      ],
+      "dataset": "store",
+      "prompt": "Line items with **non-positive quantity** or **zero unit price**. Return `issue`, `lines`.",
+      "hints": [],
+      "solution": "SELECT CASE WHEN quantity <= 0 THEN 'non_positive_quantity' ELSE 'zero_price' END AS issue, COUNT(*) AS lines\nFROM order_line_items\nWHERE quantity <= 0 OR unit_price = 0\nGROUP BY 1;",
+      "check": "unordered",
+      "explanation": "Negative quantities look like returns logged as lines; zero prices are products 7 and 88 (free samples?). Ask how they should be treated before summing revenue."
+    },
+    {
+      "id": "e-09",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "reconciliation"
+      ],
+      "dataset": "store",
+      "prompt": "**Reconciliation**: for orders *without* a discount code, find orders whose `total_price` doesn't equal the sum of their line items. Return `id`, `total_price`, `line_total`, `diff`.",
+      "hints": [],
+      "solution": "WITH lines AS (\n  SELECT order_id, SUM(quantity * unit_price) AS line_total\n  FROM order_line_items GROUP BY order_id\n)\nSELECT o.id, o.total_price, l.line_total, o.total_price - l.line_total AS diff\nFROM orders o JOIN lines l ON l.order_id = o.id\nWHERE o.discount_code IS NULL AND o.total_price <> l.line_total;",
+      "check": "unordered",
+      "explanation": "Checking that two sources of truth agree is very \"data engineer\". You'll find orders off by exactly 10.00 (maybe shipping?), plus orders with deleted products (NULL unit_price makes the sum NULL, so they don't appear: mention it)."
+    },
+    {
+      "id": "e-10",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "data-quality"
+      ],
+      "dataset": "store",
+      "prompt": "Count shops by **normalised** country (upper-case). Return `country`, `shops`.",
+      "hints": [],
+      "solution": "SELECT upper(country) AS country, COUNT(*) AS shops FROM shops GROUP BY 1 ORDER BY 2 DESC;",
+      "check": "unordered",
+      "explanation": "Normalise in the GROUP BY expression. Mention that you'd fix this upstream (in the pipeline) rather than in every query."
+    },
+    {
+      "id": "e-11",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "duplicates"
+      ],
+      "dataset": "store",
+      "prompt": "Do customers share emails (possible duplicate accounts)? Return `email`, `accounts` for emails used by more than one customer (ignore NULL), top 10 by accounts then email.",
+      "hints": [],
+      "solution": "SELECT email, COUNT(*) AS accounts FROM customers WHERE email IS NOT NULL GROUP BY email HAVING COUNT(*) > 1 ORDER BY accounts DESC, email LIMIT 10;",
+      "check": "ordered",
+      "explanation": "Duplicate customers inflate \"unique customer\" counts and break retention. Mention identity resolution as a follow-up."
+    },
+    {
+      "id": "e-12",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "exploration",
+        "postgres"
+      ],
+      "dataset": "store",
+      "prompt": "Explore the schema itself: list every column of the `orders` table with its data type. Return `column_name`, `data_type` in table order.",
+      "hints": [],
+      "solution": "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'orders' ORDER BY ordinal_position;",
+      "check": "ordered",
+      "explanation": "information_schema works in any Postgres (in psql you'd type `\\d orders`). Useful when the interview's tables aren't documented."
+    },
+    {
+      "id": "e-13",
+      "type": "short",
+      "difficulty": "medium",
+      "tags": [
+        "communication",
+        "exploration"
+      ],
+      "prompt": "You've just been given 4 unfamiliar tables in CoderPad. Narrate your first 3 minutes.",
+      "answer": "\"Before answering, I'd like to get oriented. I'll check row counts and date ranges for each table, look at a few rows, and confirm the grain: is orders.id unique, and how do line items relate to orders.\nThen NULLs in the key columns, and the distinct values of status/channel so I know what filters I need.\nI'll flag anything odd, like test orders, duplicates or mixed casing, and agree with you what to exclude. Then I'll answer the question with a CTE I can build on.\"\nKey: talk while you type, and run small queries often."
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SQL Interview Prep</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" aria-label="Toggle sections">☰</button>
+    <a class="brand" href="#" id="brand">SQL Interview Prep</a>
+    <div class="topbar-right">
+      <span class="db-status" id="dbStatus"><span class="dot"></span><span class="label">Loading database…</span></span>
+      <button class="btn ghost" id="schemaBtn">Schema</button>
+      <button class="btn ghost" id="scratchBtn">Scratchpad</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="progress-block">
+        <div class="progress-label"><span>Progress</span><span id="progressText">0 / 0</span></div>
+        <div class="bar"><div class="bar-fill" id="progressFill"></div></div>
+      </div>
+      <input type="search" id="search" class="search" placeholder="Search questions…" autocomplete="off">
+      <div class="filters">
+        <div class="filter-row" id="diffFilters"></div>
+        <div class="filter-row" id="typeFilters"></div>
+        <label class="check"><input type="checkbox" id="hideDone"> Hide completed</label>
+        <label class="check"><input type="checkbox" id="starOnly"> Starred only</label>
+      </div>
+      <nav class="section-nav" id="sectionNav"></nav>
+      <div class="sidebar-foot">
+        <button class="link-btn" id="resetProgress">Reset progress</button>
+        <button class="link-btn" id="resetDb">Reload dataset</button>
+      </div>
+    </aside>
+
+    <main class="main" id="main">
+      <div class="loading">Loading questions…</div>
+    </main>
+  </div>
+
+  <div class="drawer" id="schemaDrawer" hidden>
+    <div class="drawer-head"><h3>Schema</h3><button class="icon-btn" data-close="schemaDrawer" aria-label="Close">✕</button></div>
+    <div class="drawer-body" id="schemaBody">Database is still loading…</div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

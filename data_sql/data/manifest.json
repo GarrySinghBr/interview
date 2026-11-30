@@ -1,0 +1,28 @@
+{
+  "title": "SQL & PostgreSQL interview prep",
+  "description": "From the basics to Shopify-style SQL pair-programming questions.",
+  "version": 1,
+  "datasets": {
+    "store": {
+      "name": "Practice store (Shopify-style)",
+      "file": "datasets/practice_store.sql",
+      "version": 1,
+      "description": "Synthetic shops, customers, products, orders, line items, refunds and funnel events (Jan 2025 - Oct 2026), with deliberate data-quality issues. Includes the clean_orders view."
+    }
+  },
+  "sections": [
+    "sections/01-foundations.json",
+    "sections/02-select-basics.json",
+    "sections/03-aggregation.json",
+    "sections/04-joins.json",
+    "sections/05-subqueries-ctes.json",
+    "sections/06-window-functions.json",
+    "sections/07-dates.json",
+    "sections/08-exploration-quality.json",
+    "sections/09-commerce-metrics.json",
+    "sections/10-postgres-performance.json",
+    "sections/11-interview-craft.json",
+    "sections/12-mock-a.json",
+    "sections/13-mock-b.json"
+  ]
+}

@@ -1,0 +1,166 @@
+{
+  "id": "subqueries-ctes",
+  "title": "5. Subqueries and CTEs",
+  "level": "Core",
+  "summary": "Scalar, IN/EXISTS, derived tables, correlated subqueries and WITH (CTEs) to build queries step by step.",
+  "lesson": "A **CTE** (`WITH name AS (...)`) names an intermediate result. In a pair-programming interview it's your best friend: build the query in readable steps and run each step as you go.\n\n```sql\nWITH shop_gmv AS (                 -- step 1: one row per shop\n  SELECT shop_id, SUM(total_price) AS gmv\n  FROM clean_orders GROUP BY shop_id\n)\nSELECT * FROM shop_gmv             -- step 2: use it\nWHERE gmv > (SELECT AVG(gmv) FROM shop_gmv);   -- scalar subquery\n```\n\n- **Scalar subquery**: returns one value, usable anywhere an expression is.\n- **IN / EXISTS**: filter by membership. EXISTS stops at the first match and is NULL-safe; prefer `NOT EXISTS` over `NOT IN`.\n- **Correlated subquery**: references the outer row (runs conceptually once per row). Often rewritable as a join or window function.\n- **Derived table**: a subquery in FROM (must have an alias).\n\nThe view `clean_orders` used below = non-test orders, excluding cancelled and pending, with duplicate webhook orders removed.",
+  "questions": [
+    {
+      "id": "q-01",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "scalar-subquery"
+      ],
+      "dataset": "store",
+      "prompt": "Return orders whose `total_price` is above the **overall average** order total. Columns: `id`, `total_price`.",
+      "hints": [],
+      "solution": "SELECT id, total_price FROM orders WHERE total_price > (SELECT AVG(total_price) FROM orders);",
+      "check": "unordered",
+      "explanation": "A scalar subquery computes the average once. You can't write `WHERE total_price > AVG(total_price)` because aggregates aren't allowed in WHERE."
+    },
+    {
+      "id": "q-02",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "cte"
+      ],
+      "dataset": "store",
+      "prompt": "Using a CTE, find shops whose GMV in `clean_orders` is above the average shop GMV. Return `shop_id`, `gmv`.",
+      "hints": [
+        "WITH shop_gmv AS (...)"
+      ],
+      "solution": "WITH shop_gmv AS (\n  SELECT shop_id, SUM(total_price) AS gmv FROM clean_orders GROUP BY shop_id\n)\nSELECT shop_id, gmv FROM shop_gmv WHERE gmv > (SELECT AVG(gmv) FROM shop_gmv);",
+      "check": "unordered",
+      "explanation": "Name the per-shop result once, then reuse it twice. Average of per-shop totals (average shop) differs from the average order: say which you mean."
+    },
+    {
+      "id": "q-03",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "having",
+        "set-ops"
+      ],
+      "dataset": "store",
+      "prompt": "Customers who have ordered through **both** `pos` and `online_store`. Return `customer_id`.",
+      "hints": [
+        "GROUP BY customer_id HAVING COUNT(DISTINCT channel) = 2"
+      ],
+      "solution": "SELECT customer_id\nFROM orders\nWHERE customer_id IS NOT NULL AND channel IN ('pos', 'online_store')\nGROUP BY customer_id\nHAVING COUNT(DISTINCT channel) = 2;",
+      "check": "unordered",
+      "explanation": "`HAVING COUNT(DISTINCT channel) = 2` is neater than intersecting two subqueries. Alternative: `... WHERE channel='pos' INTERSECT SELECT ... WHERE channel='online_store'`."
+    },
+    {
+      "id": "q-04",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "exists"
+      ],
+      "dataset": "store",
+      "prompt": "Using `EXISTS`, list shops that had at least one order with discount code `BFCM25`. Return `id`, `name`.",
+      "hints": [],
+      "solution": "SELECT s.id, s.name FROM shops s WHERE EXISTS (SELECT 1 FROM orders o WHERE o.shop_id = s.id AND o.discount_code = 'BFCM25');",
+      "check": "unordered",
+      "explanation": "EXISTS is a correlated subquery that returns true as soon as one matching row exists. It never duplicates outer rows (a JOIN would)."
+    },
+    {
+      "id": "q-05",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "group-by"
+      ],
+      "dataset": "store",
+      "prompt": "For each customer, their **first order date** and **number of orders** (from clean_orders). Return `customer_id`, `first_order_at`, `orders`, for the 10 customers with the most orders (ties by customer_id).",
+      "hints": [],
+      "solution": "SELECT customer_id, MIN(created_at) AS first_order_at, COUNT(*) AS orders\nFROM clean_orders\nWHERE customer_id IS NOT NULL\nGROUP BY customer_id\nORDER BY orders DESC, customer_id\nLIMIT 10;",
+      "check": "ordered",
+      "explanation": "Per-entity summaries like this are the building block for retention, cohorts and repeat rate."
+    },
+    {
+      "id": "q-06",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "cte",
+        "metrics"
+      ],
+      "dataset": "store",
+      "prompt": "What % of customers who ordered (in clean_orders) are **repeat customers** (2+ orders)? Return `customers`, `repeat_customers`, `repeat_pct` (1 decimal).",
+      "hints": [
+        "CTE: orders per customer.",
+        "Then count customers with orders >= 2."
+      ],
+      "solution": "WITH per_customer AS (\n  SELECT customer_id, COUNT(*) AS orders\n  FROM clean_orders WHERE customer_id IS NOT NULL\n  GROUP BY customer_id\n)\nSELECT COUNT(*) AS customers,\n       COUNT(*) FILTER (WHERE orders >= 2) AS repeat_customers,\n       ROUND(100.0 * COUNT(*) FILTER (WHERE orders >= 2) / COUNT(*), 1) AS repeat_pct\nFROM per_customer;",
+      "check": "unordered",
+      "explanation": "Two-step aggregation: first to the customer grain, then summarise customers. Guests (NULL) are excluded because we can't tell whether they repeat; say that out loud."
+    },
+    {
+      "id": "q-07",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "correlated-subquery"
+      ],
+      "dataset": "store",
+      "prompt": "Correlated subquery: for each shop, return `id`, `name`, and `last_order_at` (latest order timestamp).",
+      "hints": [],
+      "solution": "SELECT s.id, s.name, (SELECT MAX(o.created_at) FROM orders o WHERE o.shop_id = s.id) AS last_order_at FROM shops s;",
+      "check": "unordered",
+      "explanation": "The subquery runs per shop. Equivalent and usually preferred: LEFT JOIN + GROUP BY, or a join to a pre-aggregated CTE."
+    },
+    {
+      "id": "q-08",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "cte",
+        "communication"
+      ],
+      "prompt": "Which is the **most** important practical benefit of CTEs in a live interview?",
+      "choices": [
+        "They're always faster",
+        "You can build and run the query step by step, and the interviewer can follow your logic",
+        "They're required for GROUP BY",
+        "They make results sorted"
+      ],
+      "answer": 1,
+      "explanation": "Readability and incremental debugging. (Performance: since Postgres 12, simple CTEs are inlined, so they're usually not slower either.)"
+    },
+    {
+      "id": "q-09",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "set-ops"
+      ],
+      "prompt": "What's the difference between `UNION` and `UNION ALL`?",
+      "choices": [
+        "None",
+        "UNION removes duplicate rows (extra sort/hash work); UNION ALL keeps all rows",
+        "UNION ALL removes duplicates",
+        "UNION only works on two tables"
+      ],
+      "answer": 1,
+      "explanation": "Use UNION ALL unless you *want* de-duplication: it's faster and doesn't hide duplicates you might need to know about."
+    },
+    {
+      "id": "q-10",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "set-ops",
+        "exploration"
+      ],
+      "dataset": "store",
+      "prompt": "Stack the row counts of `orders`, `customers` and `events` into one result with columns `tbl`, `n`.",
+      "hints": [],
+      "solution": "SELECT 'orders' AS tbl, COUNT(*) AS n FROM orders UNION ALL SELECT 'customers', COUNT(*) FROM customers UNION ALL SELECT 'events', COUNT(*) FROM events;",
+      "check": "unordered",
+      "explanation": "UNION ALL stacks results with the same column count and compatible types. This is a great first query in the interview: orient yourself on table sizes."
+    }
+  ]
+}

@@ -1,0 +1,257 @@
+{
+  "id": "dates",
+  "title": "7. Dates, date spines and rolling averages",
+  "level": "Interview",
+  "summary": "date_trunc, casting, intervals, generate_series, filling missing days with 0, rolling 7-day averages. Candidates report this as the hard question.",
+  "lesson": "**The hard question is usually here.** A Mar 2026 candidate: Q1 and Q2 were aggregations, Q3 needed a *date spine* so days with no activity show 0. Another: rolling average with a cross join.\n\n```sql\ncreated_at::date                          -- timestamp -> date (drops time)\ndate_trunc('month', created_at)           -- first instant of the month (also 'day','week','hour')\nEXTRACT(dow FROM created_at)              -- 0 = Sunday ... 6 = Saturday\nto_char(created_at, 'YYYY-MM')            -- formatting\ncreated_at + INTERVAL '7 days'            -- date arithmetic\nDATE '2026-03-31' - DATE '2026-03-01'     -- integer days\ncreated_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Toronto'   -- UTC wall time -> Toronto wall time\n```\n\n**Date spine + zero-fill (memorise this):**\n```sql\nWITH days AS (\n  SELECT generate_series(DATE '2026-03-01', DATE '2026-03-31', INTERVAL '1 day')::date AS day\n)\nSELECT d.day, COUNT(o.id) AS orders              -- COUNT(o.id), not COUNT(*)\nFROM days d\nLEFT JOIN orders o\n  ON o.created_at::date = d.day AND o.shop_id = 19   -- filters in ON\nGROUP BY d.day ORDER BY d.day;\n```\nPer shop per day: `shops CROSS JOIN days`, then LEFT JOIN the aggregated counts and `COALESCE(n, 0)`.\n\n**Rolling 7-day average:** zero-fill first, *then* `AVG(n) OVER (ORDER BY day ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)`. If you skip the zero-fill, \"6 preceding rows\" is not \"6 preceding days\".",
+  "questions": [
+    {
+      "id": "d-01",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "dates"
+      ],
+      "dataset": "store",
+      "prompt": "Orders per **day** for the first week of October 2026 (Oct 1 to Oct 7 inclusive). Return `day`, `orders`.",
+      "hints": [
+        "created_at::date"
+      ],
+      "solution": "SELECT created_at::date AS day, COUNT(*) AS orders\nFROM orders\nWHERE created_at >= '2026-10-01' AND created_at < '2026-10-08'\nGROUP BY 1 ORDER BY 1;",
+      "check": "ordered",
+      "explanation": "Cast to date to bucket by day. Half-open range on the timestamp."
+    },
+    {
+      "id": "d-02",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "dates"
+      ],
+      "dataset": "store",
+      "prompt": "Orders per **month** in 2026, using `date_trunc`. Return `month` (as a date), `orders`.",
+      "hints": [],
+      "solution": "SELECT date_trunc('month', created_at)::date AS month, COUNT(*) AS orders\nFROM orders\nWHERE created_at >= '2026-01-01' AND created_at < '2027-01-01'\nGROUP BY 1 ORDER BY 1;",
+      "check": "ordered",
+      "explanation": "date_trunc returns a timestamp at the start of the period; `::date` makes it cleaner. Ask: should the partial last month be included?"
+    },
+    {
+      "id": "d-03",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "dates"
+      ],
+      "dataset": "store",
+      "prompt": "Which **day of the week** has the most orders (all time)? Return `dow` (0=Sun), `day_name`, `orders`, most first.",
+      "hints": [],
+      "solution": "SELECT EXTRACT(dow FROM created_at) AS dow, to_char(created_at, 'FMDay') AS day_name, COUNT(*) AS orders\nFROM orders\nGROUP BY 1, 2\nORDER BY orders DESC;",
+      "check": "unordered",
+      "explanation": "EXTRACT(dow ...) gives 0-6 (Sunday = 0); `isodow` gives 1-7 (Monday = 1). Timestamps are UTC, so \"day\" here is the UTC day; mention time zones."
+    },
+    {
+      "id": "d-04",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "dates"
+      ],
+      "dataset": "store",
+      "prompt": "Orders per **hour of day** (UTC). Return `hour`, `orders`, sorted by hour.",
+      "hints": [],
+      "solution": "SELECT EXTRACT(hour FROM created_at) AS hour, COUNT(*) AS orders FROM orders GROUP BY 1 ORDER BY 1;",
+      "check": "ordered",
+      "explanation": "Hour-of-day profiles depend heavily on time zone. For a Canadian shop, UTC 02:00 is the evening before. Ask which zone the business cares about."
+    },
+    {
+      "id": "d-05",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "date-spine"
+      ],
+      "dataset": "store",
+      "prompt": "Generate a **date spine**: every date from 2026-03-01 to 2026-03-31. Return one column `day`.",
+      "hints": [
+        "generate_series(start, stop, INTERVAL '1 day')"
+      ],
+      "solution": "SELECT generate_series(DATE '2026-03-01', DATE '2026-03-31', INTERVAL '1 day')::date AS day;",
+      "check": "ordered",
+      "explanation": "generate_series(start, stop, step) produces rows. Cast to date (it returns timestamps when the step is an interval). 31 rows."
+    },
+    {
+      "id": "d-06",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "date-spine",
+        "zero-fill"
+      ],
+      "dataset": "store",
+      "prompt": "**Zero-fill.** Daily order count for **shop 19** for every day in March 2026, showing 0 on days with no orders. Return `day`, `orders`.",
+      "hints": [
+        "Start FROM the spine, LEFT JOIN orders.",
+        "Put `o.shop_id = 19` in the ON clause.",
+        "COUNT(o.id) so empty days count 0."
+      ],
+      "solution": "WITH days AS (\n  SELECT generate_series(DATE '2026-03-01', DATE '2026-03-31', INTERVAL '1 day')::date AS day\n)\nSELECT d.day, COUNT(o.id) AS orders\nFROM days d\nLEFT JOIN orders o\n  ON o.created_at::date = d.day AND o.shop_id = 19\nGROUP BY d.day\nORDER BY d.day;",
+      "check": "ordered",
+      "explanation": "This is *the* reported Shopify question shape. Shop 19 had an outage (no orders Mar 9-16), and a plain GROUP BY would skip those days entirely. Three keys: spine as the LEFT side, shop filter in ON (not WHERE), and COUNT(o.id)."
+    },
+    {
+      "id": "d-07",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "date-spine",
+        "cross-join"
+      ],
+      "dataset": "store",
+      "prompt": "**Shop x day grid.** Orders per shop per day for 2026-03-08 to 2026-03-18, with 0 where a shop had none. Return `shop_id`, `day`, `orders` (every shop has 11 rows).",
+      "hints": [
+        "shops CROSS JOIN days",
+        "Pre-aggregate orders per shop/day, then LEFT JOIN.",
+        "COALESCE(..., 0)"
+      ],
+      "solution": "WITH days AS (\n  SELECT generate_series(DATE '2026-03-08', DATE '2026-03-18', INTERVAL '1 day')::date AS day\n), daily AS (\n  SELECT shop_id, created_at::date AS day, COUNT(*) AS orders\n  FROM orders\n  WHERE created_at >= '2026-03-08' AND created_at < '2026-03-19'\n  GROUP BY 1, 2\n)\nSELECT s.id AS shop_id, d.day, COALESCE(daily.orders, 0) AS orders\nFROM shops s\nCROSS JOIN days d\nLEFT JOIN daily ON daily.shop_id = s.id AND daily.day = d.day\nORDER BY s.id, d.day;",
+      "check": "unordered",
+      "explanation": "CROSS JOIN the dimensions to build every (shop, day) combination, LEFT JOIN pre-aggregated facts, COALESCE to 0. This is the \"reference solution used a cross join\" pattern from candidate reports. 20 shops x 11 days = 220 rows."
+    },
+    {
+      "id": "d-08",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "rolling",
+        "window",
+        "date-spine"
+      ],
+      "dataset": "store",
+      "prompt": "**Rolling 7-day average** of daily orders (all shops) for October 2026. Make sure missing days count as 0. Return `day`, `orders`, `avg_7d` (2 decimals).",
+      "hints": [
+        "Build the daily series with a spine first.",
+        "AVG(orders) OVER (ORDER BY day ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)",
+        "Start the spine early so the first days have a full window."
+      ],
+      "solution": "WITH days AS (\n  SELECT generate_series(DATE '2026-09-24', DATE '2026-10-31', INTERVAL '1 day')::date AS day\n), daily AS (\n  SELECT d.day, COUNT(o.id) AS orders\n  FROM days d\n  LEFT JOIN orders o ON o.created_at::date = d.day\n  GROUP BY d.day\n), rolled AS (\n  SELECT day, orders,\n         ROUND(AVG(orders) OVER (ORDER BY day ROWS BETWEEN 6 PRECEDING AND CURRENT ROW), 2) AS avg_7d\n  FROM daily\n)\nSELECT * FROM rolled WHERE day >= '2026-10-01' ORDER BY day;",
+      "check": "ordered",
+      "explanation": "Zero-fill, then a ROWS frame of 6 preceding + current = 7 days. Start the spine 6 days *before* October so Oct 1's average has a full 7-day window, then filter after the window is computed (filtering first would shrink the window)."
+    },
+    {
+      "id": "d-09",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "rolling",
+        "zero-fill"
+      ],
+      "dataset": "store",
+      "prompt": "Rolling 7-day **GMV per shop** for shop 19, March 2026 (clean_orders), zero-filled. Return `day`, `gmv`, `gmv_7d` (sum over last 7 days).",
+      "hints": [
+        "COALESCE(SUM(...), 0)"
+      ],
+      "solution": "WITH days AS (\n  SELECT generate_series(DATE '2026-03-01', DATE '2026-03-31', INTERVAL '1 day')::date AS day\n), daily AS (\n  SELECT d.day, COALESCE(SUM(o.total_price), 0) AS gmv\n  FROM days d\n  LEFT JOIN clean_orders o ON o.created_at::date = d.day AND o.shop_id = 19\n  GROUP BY d.day\n)\nSELECT day, gmv, SUM(gmv) OVER (ORDER BY day ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS gmv_7d\nFROM daily ORDER BY day;",
+      "check": "ordered",
+      "explanation": "SUM over an empty group is NULL, not 0, so COALESCE it. The 7-day window drops during the outage week and recovers after."
+    },
+    {
+      "id": "d-10",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "dates",
+        "lag"
+      ],
+      "dataset": "store",
+      "prompt": "**Week-over-week**: orders per ISO week (week starts Monday) in Sep-Oct 2026 with the % change vs the previous week (1 decimal). Return `week`, `orders`, `wow_pct`.",
+      "hints": [],
+      "solution": "WITH w AS (\n  SELECT date_trunc('week', created_at)::date AS week, COUNT(*) AS orders\n  FROM orders\n  WHERE created_at >= '2026-08-31' AND created_at < '2026-11-02'\n  GROUP BY 1\n)\nSELECT week, orders,\n       ROUND(100.0 * (orders - LAG(orders) OVER (ORDER BY week)) / LAG(orders) OVER (ORDER BY week), 1) AS wow_pct\nFROM w ORDER BY week;",
+      "check": "ordered",
+      "explanation": "date_trunc('week', ...) truncates to Monday. The range is aligned to whole weeks (Aug 31 2026 is a Monday) so the first and last buckets aren't partial."
+    },
+    {
+      "id": "d-11",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "timezones"
+      ],
+      "dataset": "store",
+      "prompt": "Show a sample of 5 orders with `created_at` converted from UTC to **Toronto local time**. Return `id`, `created_at`, `toronto_time`.",
+      "hints": [],
+      "solution": "SELECT id, created_at, created_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Toronto' AS toronto_time FROM orders ORDER BY id LIMIT 5;",
+      "check": "ordered",
+      "explanation": "`created_at` is a TIMESTAMP (no zone) holding UTC. The first `AT TIME ZONE 'UTC'` says \"interpret as UTC\" (gives timestamptz); the second converts to Toronto wall-clock time. Daily metrics by local day can differ from UTC days."
+    },
+    {
+      "id": "d-12",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "dates"
+      ],
+      "prompt": "What does `date_trunc('month', TIMESTAMP '2026-03-17 14:22')` return?",
+      "choices": [
+        "2026-03-17",
+        "2026-03-01 00:00:00",
+        "2026-03-31 23:59:59",
+        "3"
+      ],
+      "answer": 1,
+      "explanation": "date_trunc rounds *down* to the start of the unit."
+    },
+    {
+      "id": "d-13",
+      "type": "mcq",
+      "difficulty": "hard",
+      "tags": [
+        "rolling",
+        "gotcha"
+      ],
+      "prompt": "Your rolling 7-day average uses `ROWS BETWEEN 6 PRECEDING AND CURRENT ROW` on a daily table that's missing days with no orders. What's wrong?",
+      "choices": [
+        "Nothing",
+        "The window covers the last 7 *rows*, which may span more than 7 calendar days, and zero days aren't averaged in, so the average is too high",
+        "ROWS should be RANGE",
+        "AVG ignores the current row"
+      ],
+      "answer": 1,
+      "explanation": "Fix: zero-fill with a date spine first. Alternative: `RANGE BETWEEN INTERVAL '6 days' PRECEDING AND CURRENT ROW` on a date column handles gaps in time, but still averages only the days that exist, so a spine is the robust answer."
+    },
+    {
+      "id": "d-14",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "performance"
+      ],
+      "prompt": "Why is `WHERE created_at::date = '2026-10-15'` sometimes discouraged on big tables?",
+      "choices": [
+        "It's wrong",
+        "Wrapping the column in a cast/function can prevent using an index on created_at; `created_at >= '2026-10-15' AND created_at < '2026-10-16'` is index-friendly",
+        "Casting is not allowed in WHERE",
+        "It ignores time zones"
+      ],
+      "answer": 1,
+      "explanation": "Results are the same; the half-open range is \"sargable\" (can use a B-tree index). Worth knowing, but readability matters more in a 35-minute interview."
+    },
+    {
+      "id": "d-15",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "gaps-islands",
+        "date-spine"
+      ],
+      "dataset": "store",
+      "prompt": "Detect **gaps**: for shop 19, find runs of consecutive days in 2026 with no orders, longer than 5 days. Return `gap_start`, `gap_end`, `days`.",
+      "hints": [
+        "Spine LEFT JOIN active days -> empty days.",
+        "day - ROW_NUMBER() is constant within a consecutive run."
+      ],
+      "solution": "WITH days AS (\n  SELECT generate_series(DATE '2026-01-01', DATE '2026-10-31', INTERVAL '1 day')::date AS day\n), active AS (\n  SELECT DISTINCT created_at::date AS day FROM orders WHERE shop_id = 19\n), empty AS (\n  SELECT d.day FROM days d LEFT JOIN active a ON a.day = d.day WHERE a.day IS NULL\n), grp AS (\n  SELECT day, day - (ROW_NUMBER() OVER (ORDER BY day))::int AS island\n  FROM empty\n)\nSELECT MIN(day) AS gap_start, MAX(day) AS gap_end, COUNT(*) AS days\nFROM grp GROUP BY island HAVING COUNT(*) > 5 ORDER BY gap_start;",
+      "check": "ordered",
+      "explanation": "\"Gaps and islands\": consecutive dates minus a row number give the same constant, so you can GROUP BY it. You'll find the Mar 9-16 outage (shorter quiet spells exist too: a low-volume shop naturally has some zero days, which is why the threshold matters). A strong \"I noticed something\" moment in an interview."
+    }
+  ]
+}

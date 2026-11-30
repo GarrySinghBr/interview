@@ -1,0 +1,80 @@
+{
+  "id": "mock-b",
+  "title": "Mock interview B: customers and conversion",
+  "level": "Mock",
+  "mode": "mock",
+  "timeLimitMin": 35,
+  "summary": "Second timed mock: customers, repeat purchases, funnels and a date-spine finish.",
+  "lesson": "**Setup:** *\"Our merchants want to understand their customers. Use this dataset to tell us about buying behaviour.\"*\n\nOrient first (customers vs orders grain, guest orders = NULL customer_id, duplicate emails), then go.",
+  "questions": [
+    {
+      "id": "mb-1",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "mock",
+        "aggregation"
+      ],
+      "dataset": "store",
+      "prompt": "**Q1.** How many customers does each shop have, and how many of them accept marketing? Return `shop_id`, `customers`, `accepts_marketing`, `pct_marketing` (1 decimal).",
+      "hints": [],
+      "solution": "SELECT shop_id, COUNT(*) AS customers,\n       COUNT(*) FILTER (WHERE accepts_marketing) AS accepts_marketing,\n       ROUND(100.0 * COUNT(*) FILTER (WHERE accepts_marketing) / COUNT(*), 1) AS pct_marketing\nFROM customers GROUP BY shop_id ORDER BY shop_id;",
+      "check": "unordered",
+      "explanation": "Simple conditional aggregate. Mention duplicate emails might inflate customer counts."
+    },
+    {
+      "id": "mb-2",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "mock",
+        "window"
+      ],
+      "dataset": "store",
+      "prompt": "**Q2.** What share of each shop's clean orders come from **repeat customers** (customers on their 2nd+ order)? Return `shop_id`, `orders`, `repeat_orders`, `repeat_share_pct` (1 decimal). Guest orders count as non-repeat.",
+      "hints": [
+        "ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at)"
+      ],
+      "solution": "WITH o AS (\n  SELECT shop_id, customer_id,\n         ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at, id) AS n\n  FROM clean_orders\n)\nSELECT shop_id, COUNT(*) AS orders,\n       COUNT(*) FILTER (WHERE customer_id IS NOT NULL AND n >= 2) AS repeat_orders,\n       ROUND(100.0 * COUNT(*) FILTER (WHERE customer_id IS NOT NULL AND n >= 2) / COUNT(*), 1) AS repeat_share_pct\nFROM o GROUP BY shop_id ORDER BY repeat_share_pct DESC;",
+      "check": "unordered",
+      "explanation": "ROW_NUMBER per customer tells you which order number each is. Guest orders all share NULL customer_id, so they're partitioned together: exclude them explicitly from 'repeat'."
+    },
+    {
+      "id": "mb-3",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "mock",
+        "funnel",
+        "date-spine"
+      ],
+      "dataset": "store",
+      "prompt": "**Q3.** Conversion funnel for Sep-Oct 2026: for **each day**, sessions started (any event) and sessions that completed checkout, with daily conversion % (2 decimals), including every day even if there were no sessions. Return `day`, `sessions`, `completed`, `cvr_pct`.",
+      "hints": [
+        "Collapse to one row per session first.",
+        "Spine LEFT JOIN sessions."
+      ],
+      "solution": "WITH days AS (\n  SELECT generate_series(DATE '2026-09-01', DATE '2026-10-31', INTERVAL '1 day')::date AS day\n), s AS (\n  SELECT session_id, MIN(occurred_at)::date AS day,\n         bool_or(event_type = 'checkout_completed') AS completed\n  FROM events GROUP BY session_id\n)\nSELECT d.day, COUNT(s.session_id) AS sessions,\n       COUNT(s.session_id) FILTER (WHERE s.completed) AS completed,\n       ROUND(100.0 * COUNT(s.session_id) FILTER (WHERE s.completed) / NULLIF(COUNT(s.session_id), 0), 2) AS cvr_pct\nFROM days d LEFT JOIN s ON s.day = d.day\nGROUP BY d.day ORDER BY d.day;",
+      "check": "ordered",
+      "explanation": "Session grain first (assign each session to the day it started), then spine + LEFT JOIN. NULLIF protects empty days."
+    },
+    {
+      "id": "mb-4",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "mock",
+        "retention"
+      ],
+      "dataset": "store",
+      "prompt": "**Q4.** Monthly **cohort retention**: for customers whose first clean order was in 2026, what % ordered again within **30 days** of their first order, per first-order month? Return `cohort`, `customers`, `retained_30d`, `pct` (1 decimal).",
+      "hints": [
+        "ROW_NUMBER, then pivot n=1 and n=2 with FILTER.",
+        "second_at <= first_at + INTERVAL '30 days'"
+      ],
+      "solution": "WITH ranked AS (\n  SELECT customer_id, created_at,\n         ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at, id) AS n\n  FROM clean_orders WHERE customer_id IS NOT NULL\n), f AS (\n  SELECT customer_id,\n         MAX(created_at) FILTER (WHERE n = 1) AS first_at,\n         MAX(created_at) FILTER (WHERE n = 2) AS second_at\n  FROM ranked GROUP BY customer_id\n)\nSELECT date_trunc('month', first_at)::date AS cohort,\n       COUNT(*) AS customers,\n       COUNT(*) FILTER (WHERE second_at <= first_at + INTERVAL '30 days') AS retained_30d,\n       ROUND(100.0 * COUNT(*) FILTER (WHERE second_at <= first_at + INTERVAL '30 days') / COUNT(*), 1) AS pct\nFROM f\nWHERE first_at >= '2026-01-01'\nGROUP BY 1 ORDER BY 1;",
+      "check": "ordered",
+      "explanation": "First and second order per customer, then a 30-day window test. Caveat: the October cohort hasn't had 30 days to return yet (right-censoring), so its rate is biased low. Saying that is a strong signal."
+    }
+  ]
+}

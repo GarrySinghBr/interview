@@ -1,0 +1,172 @@
+{
+  "id": "postgres-performance",
+  "title": "10. Postgres specifics and performance",
+  "level": "Core",
+  "summary": "DISTINCT ON, FILTER, arrays, string_agg, casts, EXPLAIN, indexes, and the concepts behind them.",
+  "lesson": "Postgres-flavoured tools worth having at your fingertips:\n\n- `DISTINCT ON (key) ... ORDER BY key, x` : first row per key\n- `COUNT(*) FILTER (WHERE ...)` : conditional aggregates\n- `bool_or(cond)`, `bool_and(cond)` : \"ever\" / \"always\" per group\n- `array_agg(x ORDER BY y)`, `string_agg(x, ', ')` : collapse values into one cell\n- `x::numeric`, `x::date`, `x::text` : casts (`CAST(x AS type)` is the standard form)\n- `generate_series` : number/date series\n- `percentile_cont(0.5) WITHIN GROUP (ORDER BY x)` : median\n- `ILIKE`, `~` (regex), `split_part`, `lower/upper`, `trim`\n- `EXPLAIN ANALYZE` : see the actual query plan and timings\n\nPerformance concepts (talking level): indexes (B-tree) speed up lookups/range filters on the indexed column; sequential scans read the whole table; joins can be nested loop / hash / merge; select only needed columns; filter early; avoid functions on indexed columns in WHERE.",
+  "questions": [
+    {
+      "id": "p-01",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "distinct-on"
+      ],
+      "dataset": "store",
+      "prompt": "With `DISTINCT ON`, each shop's **most recent order**. Return `shop_id`, `id`, `created_at`.",
+      "hints": [],
+      "solution": "SELECT DISTINCT ON (shop_id) shop_id, id, created_at FROM orders ORDER BY shop_id, created_at DESC, id DESC;",
+      "check": "unordered",
+      "explanation": "DISTINCT ON keeps the first row per shop by the ORDER BY. It's Postgres-only; the portable version is ROW_NUMBER() = 1."
+    },
+    {
+      "id": "p-02",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "string-agg"
+      ],
+      "dataset": "store",
+      "prompt": "For each order (first 10 ids), a comma-separated list of its product ids. Return `order_id`, `products` (text, sorted ids).",
+      "hints": [],
+      "solution": "SELECT order_id, string_agg(product_id::text, ', ' ORDER BY product_id) AS products FROM order_line_items WHERE order_id <= 10 GROUP BY order_id ORDER BY order_id;",
+      "check": "ordered",
+      "explanation": "string_agg needs text input, hence the cast. array_agg would return an array instead."
+    },
+    {
+      "id": "p-03",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "strings"
+      ],
+      "dataset": "store",
+      "prompt": "Extract the domain from customer emails and count customers per domain. Return `domain`, `customers`.",
+      "hints": [],
+      "solution": "SELECT split_part(email, '@', 2) AS domain, COUNT(*) AS customers FROM customers WHERE email IS NOT NULL GROUP BY 1;",
+      "check": "unordered",
+      "explanation": "split_part(text, delimiter, n). Everyone is @example.com here, which is itself a finding (synthetic data)."
+    },
+    {
+      "id": "p-04",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "generate-series"
+      ],
+      "dataset": "store",
+      "prompt": "Generate the numbers 1 to 10 with `generate_series`, and their squares. Return `n`, `n_squared`.",
+      "hints": [],
+      "solution": "SELECT n, n * n AS n_squared FROM generate_series(1, 10) AS n;",
+      "check": "ordered",
+      "explanation": "generate_series is a set-returning function: use it in FROM like a table."
+    },
+    {
+      "id": "p-05",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "performance"
+      ],
+      "prompt": "What does `EXPLAIN ANALYZE` do?",
+      "choices": [
+        "Shows the planned query without running it",
+        "Runs the query and shows the actual plan with row counts and timings",
+        "Rewrites the query to be faster",
+        "Analyzes table statistics"
+      ],
+      "answer": 1,
+      "explanation": "Plain EXPLAIN shows the estimated plan; EXPLAIN ANALYZE executes it (careful with UPDATE/DELETE) and reports actual times. ANALYZE alone (no EXPLAIN) refreshes planner statistics."
+    },
+    {
+      "id": "p-06",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "performance",
+        "indexes"
+      ],
+      "prompt": "Which query is most likely to benefit from a B-tree index on `orders(created_at)`?",
+      "choices": [
+        "SELECT COUNT(*) FROM orders",
+        "SELECT * FROM orders WHERE created_at >= '2026-10-01' AND created_at < '2026-10-02'",
+        "SELECT * FROM orders WHERE total_price > 10",
+        "SELECT DISTINCT channel FROM orders"
+      ],
+      "answer": 1,
+      "explanation": "Indexes help selective filters on the indexed column (a narrow range). Counting all rows or filtering on another column won't use it."
+    },
+    {
+      "id": "p-07",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "aggregates"
+      ],
+      "prompt": "What does `bool_or(event_type = 'add_to_cart')` return per group?",
+      "choices": [
+        "The number of add_to_cart events",
+        "true if at least one row in the group is add_to_cart",
+        "true only if every row is add_to_cart",
+        "The first event type"
+      ],
+      "answer": 1,
+      "explanation": "bool_or = logical OR across rows (\"ever\"). bool_and = \"always\". Great for funnels."
+    },
+    {
+      "id": "p-08",
+      "type": "mcq",
+      "difficulty": "hard",
+      "tags": [
+        "concepts"
+      ],
+      "prompt": "A view vs a materialized view:",
+      "choices": [
+        "Same thing",
+        "A view is a saved query re-run on every use; a materialized view stores the result and must be refreshed",
+        "A materialized view is always up to date",
+        "Views can't contain joins"
+      ],
+      "answer": 1,
+      "explanation": "`REFRESH MATERIALIZED VIEW mv;` updates it. Materialized views trade freshness for speed: common for dashboards."
+    },
+    {
+      "id": "p-09",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "concepts"
+      ],
+      "prompt": "Which statement about transactions (ACID) is correct?",
+      "choices": [
+        "Atomicity means each statement is fast",
+        "Atomicity: all statements in a transaction succeed or none do",
+        "Isolation means only one user can connect",
+        "Durability means data is cached in memory"
+      ],
+      "answer": 1,
+      "explanation": "Atomicity, Consistency, Isolation, Durability. Wrap multi-step changes in BEGIN ... COMMIT; ROLLBACK undoes them. (This app rolls back every query you run, so you can't break the dataset.)"
+    },
+    {
+      "id": "p-10",
+      "type": "short",
+      "difficulty": "medium",
+      "tags": [
+        "performance",
+        "communication"
+      ],
+      "prompt": "Your query on a 500M-row orders table is slow. What do you try, in order?",
+      "answer": "1. Check you're not scanning more than needed: filter on a date range early, select only needed columns.\n2. Look at EXPLAIN (ANALYZE) to find the expensive step: a sequential scan, a big sort, a nested loop on large inputs, or a join that fans out.\n3. Pre-aggregate before joining (reduce rows early).\n4. Make filters index/partition friendly (no functions on the column; half-open ranges).\n5. Consider indexes, partitioning by date, or a pre-computed summary table / materialized view if it's run often."
+    },
+    {
+      "id": "p-11",
+      "type": "short",
+      "difficulty": "easy",
+      "tags": [
+        "concepts"
+      ],
+      "prompt": "What's the difference between `DELETE`, `TRUNCATE` and `DROP`?",
+      "answer": "DELETE removes rows (optionally with WHERE), row by row, can be rolled back, fires triggers.\nTRUNCATE removes all rows quickly (no WHERE), resets storage.\nDROP removes the table itself (structure + data)."
+    }
+  ]
+}

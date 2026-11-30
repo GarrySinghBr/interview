@@ -1,0 +1,234 @@
+{
+  "id": "joins",
+  "title": "4. Joins",
+  "level": "Core",
+  "summary": "INNER, LEFT, FULL, CROSS and self joins; anti-joins; fan-out; ON vs WHERE.",
+  "lesson": "| Join | Keeps |\n|---|---|\n| `INNER JOIN` | only rows that match on both sides |\n| `LEFT JOIN` | all left rows; right columns NULL when no match |\n| `FULL OUTER JOIN` | all rows from both sides |\n| `CROSS JOIN` | every combination (n x m rows): used for date spines / grids |\n| self join | a table joined to itself (pairs, previous rows, hierarchies) |\n\n**Anti-join** (rows in A with no match in B): `LEFT JOIN b ON ... WHERE b.id IS NULL` or `WHERE NOT EXISTS (...)`.\n\n**ON vs WHERE with LEFT JOIN:** a condition on the *right* table in `WHERE` throws away the NULL rows and turns your LEFT JOIN into an INNER JOIN. Put right-table filters in `ON`.\n\n**Fan-out:** joining a one-row-per-order table to a many-rows-per-order table repeats each order. `SUM(o.total_price)` after joining line items or refunds is inflated. Fix: aggregate the many side first (in a CTE), then join.\n\nAlways sanity-check: row count before vs after a join.",
+  "questions": [
+    {
+      "id": "j-01",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "inner-join"
+      ],
+      "dataset": "store",
+      "prompt": "Return each order with its shop name: `order_id`, `shop_name`, `total_price`. Only paid orders.",
+      "hints": [
+        "JOIN shops s ON s.id = o.shop_id"
+      ],
+      "solution": "SELECT o.id AS order_id, s.name AS shop_name, o.total_price FROM orders o JOIN shops s ON s.id = o.shop_id WHERE o.status = 'paid';",
+      "check": "unordered",
+      "explanation": "A basic INNER JOIN on the foreign key. Use short table aliases."
+    },
+    {
+      "id": "j-02",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "inner-join",
+        "group-by"
+      ],
+      "dataset": "store",
+      "prompt": "Total GMV per **shop name** for non-test paid orders. Return `name`, `gmv`, highest first.",
+      "hints": [],
+      "solution": "SELECT s.name, SUM(o.total_price) AS gmv FROM orders o JOIN shops s ON s.id = o.shop_id WHERE o.status = 'paid' AND NOT o.is_test GROUP BY s.name ORDER BY gmv DESC;",
+      "check": "unordered",
+      "explanation": "Join, then aggregate. Note that shop names here aren't unique-looking by design; grouping by `s.id, s.name` is safer in general. Also note: these totals mix currencies (CAD, USD...)."
+    },
+    {
+      "id": "j-03",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "left-join",
+        "gotcha"
+      ],
+      "dataset": "store",
+      "prompt": "List **every** shop with its number of orders in March 2026, including shops with zero orders. Return `shop_id`, `orders`.",
+      "hints": [
+        "LEFT JOIN from shops.",
+        "Put the date filter in ON.",
+        "COUNT(o.id), not COUNT(*)."
+      ],
+      "solution": "SELECT s.id AS shop_id, COUNT(o.id) AS orders\nFROM shops s\nLEFT JOIN orders o\n  ON o.shop_id = s.id\n AND o.created_at >= '2026-03-01' AND o.created_at < '2026-04-01'\nGROUP BY s.id;",
+      "check": "unordered",
+      "explanation": "Two traps: (1) the date filter must be in ON, not WHERE, or zero-order shops vanish; (2) use `COUNT(o.id)`, not `COUNT(*)`, because COUNT(*) would count the NULL-padded row as 1."
+    },
+    {
+      "id": "j-04",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "anti-join"
+      ],
+      "dataset": "store",
+      "prompt": "Find customers who have **never placed an order**. Return `id`, `email`.",
+      "hints": [
+        "LEFT JOIN ... WHERE o.id IS NULL"
+      ],
+      "solution": "SELECT c.id, c.email FROM customers c LEFT JOIN orders o ON o.customer_id = c.id WHERE o.id IS NULL;",
+      "check": "unordered",
+      "explanation": "Anti-join. Equivalent: `WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)`. Avoid `NOT IN (SELECT customer_id FROM orders)`: orders.customer_id contains NULLs, which makes NOT IN return no rows at all."
+    },
+    {
+      "id": "j-05",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "anti-join",
+        "data-quality"
+      ],
+      "dataset": "store",
+      "prompt": "Find order line items that reference a product that **doesn't exist** in `products`. Return `product_id`, `lines` (count).",
+      "hints": [],
+      "solution": "SELECT li.product_id, COUNT(*) AS lines FROM order_line_items li LEFT JOIN products p ON p.id = li.product_id WHERE p.id IS NULL GROUP BY li.product_id;",
+      "check": "unordered",
+      "explanation": "Orphaned foreign keys are a classic data-quality finding (here product 999, a deleted product). An INNER JOIN to products would silently drop these lines and under-count revenue."
+    },
+    {
+      "id": "j-06",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "inner-join"
+      ],
+      "dataset": "store",
+      "prompt": "Revenue per product **title** from line items of paid orders (`quantity * unit_price`). Return `title`, `revenue`, top 10.",
+      "hints": [],
+      "solution": "SELECT p.title, SUM(li.quantity * li.unit_price) AS revenue\nFROM order_line_items li\nJOIN orders o ON o.id = li.order_id\nJOIN products p ON p.id = li.product_id\nWHERE o.status = 'paid'\nGROUP BY p.title\nORDER BY revenue DESC\nLIMIT 10;",
+      "check": "ordered",
+      "explanation": "Three-table join. Revenue at the line grain is quantity * unit_price. Different products share a title, so grouping by title merges them; that's fine if that's what the question means."
+    },
+    {
+      "id": "j-07",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "fan-out",
+        "cte"
+      ],
+      "dataset": "store",
+      "prompt": "**Fan-out trap.** Compute, per shop, gross order total and total refunded, for non-test orders. Return `shop_id`, `gross`, `refunded`. (Some orders have more than one row in other tables... make sure gross isn't inflated.)",
+      "hints": [
+        "Aggregate refunds to one row per order in a CTE first.",
+        "LEFT JOIN so orders without refunds stay."
+      ],
+      "solution": "WITH r AS (\n  SELECT order_id, SUM(amount) AS refunded\n  FROM refunds GROUP BY order_id\n)\nSELECT o.shop_id,\n       SUM(o.total_price) AS gross,\n       COALESCE(SUM(r.refunded), 0) AS refunded\nFROM orders o\nLEFT JOIN r ON r.order_id = o.id\nWHERE NOT o.is_test\nGROUP BY o.shop_id;",
+      "check": "unordered",
+      "explanation": "Pre-aggregate the many side to one row per order, *then* join. If you join raw line items or multi-row refunds and SUM(o.total_price), each order's total is counted once per matching row. Sanity check: SUM(total_price) should equal the value from `orders` alone."
+    },
+    {
+      "id": "j-08",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "left-join",
+        "gotcha"
+      ],
+      "prompt": "You `LEFT JOIN orders o` to `customers c` then add `WHERE o.status = 'paid'`. What happens to customers with no orders?",
+      "choices": [
+        "They stay, with NULL order columns",
+        "They're removed, because NULL = 'paid' is not true",
+        "They get status 'paid'",
+        "Postgres errors"
+      ],
+      "answer": 1,
+      "explanation": "The WHERE filter on the right table removes NULL-padded rows, so the LEFT JOIN behaves like an INNER JOIN. Move the condition into ON to keep them."
+    },
+    {
+      "id": "j-09",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "cross-join"
+      ],
+      "prompt": "`shops` has 20 rows, a date spine has 31 rows. How many rows does `shops CROSS JOIN days` produce?",
+      "choices": [
+        "20",
+        "31",
+        "51",
+        "620"
+      ],
+      "answer": 3,
+      "explanation": "Cross join = every combination: 20 x 31 = 620. That's exactly what you want for a shop x day grid to fill zeros."
+    },
+    {
+      "id": "j-10",
+      "type": "mcq",
+      "difficulty": "hard",
+      "tags": [
+        "null",
+        "gotcha"
+      ],
+      "prompt": "`SELECT * FROM customers WHERE id NOT IN (SELECT customer_id FROM orders);` returns 0 rows even though some customers never ordered. Why?",
+      "choices": [
+        "NOT IN doesn't work with subqueries",
+        "orders.customer_id contains NULL, and `x NOT IN (..., NULL)` is never true",
+        "customers.id is a primary key",
+        "You need DISTINCT in the subquery"
+      ],
+      "answer": 1,
+      "explanation": "`x NOT IN (1, 2, NULL)` = `x <> 1 AND x <> 2 AND x <> NULL`, and the last part is NULL, so the whole thing is NULL (not true). Use NOT EXISTS or a LEFT JOIN anti-join, or filter `WHERE customer_id IS NOT NULL` in the subquery."
+    },
+    {
+      "id": "j-11",
+      "type": "mcq",
+      "difficulty": "easy",
+      "tags": [
+        "joins"
+      ],
+      "prompt": "Which join keeps all rows from both tables, filling NULLs where there's no match?",
+      "choices": [
+        "INNER",
+        "LEFT",
+        "FULL OUTER",
+        "CROSS"
+      ],
+      "answer": 2,
+      "explanation": "FULL OUTER JOIN. Useful for reconciling two sources: rows only in A, only in B, or in both."
+    },
+    {
+      "id": "j-12",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "self-join"
+      ],
+      "dataset": "store",
+      "prompt": "**Self join.** Which pairs of products are most often bought in the same order? Count each pair once. Return `product_a`, `product_b`, `orders_together`, top 5.",
+      "hints": [
+        "Join order_line_items to itself on order_id.",
+        "Use < to avoid duplicates and self-pairs."
+      ],
+      "solution": "SELECT a.product_id AS product_a, b.product_id AS product_b, COUNT(DISTINCT a.order_id) AS orders_together\nFROM order_line_items a\nJOIN order_line_items b\n  ON a.order_id = b.order_id AND a.product_id < b.product_id\nGROUP BY 1, 2\nORDER BY orders_together DESC, 1, 2\nLIMIT 5;",
+      "check": "ordered",
+      "explanation": "Joining the table to itself on order_id gives every pair of lines in the same order. `a.product_id < b.product_id` removes self-pairs and counts (A,B) and (B,A) once. COUNT(DISTINCT order_id) handles orders with the same product on two lines."
+    },
+    {
+      "id": "j-13",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "data-quality"
+      ],
+      "dataset": "store",
+      "prompt": "Count orders that were placed **before** the customer's account was created (a data-quality red flag). Return `suspicious`.",
+      "hints": [],
+      "solution": "SELECT COUNT(*) AS suspicious FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.created_at < c.created_at;",
+      "check": "unordered",
+      "explanation": "Cross-table consistency checks find clock/ETL bugs. In the interview, mention it and decide with the interviewer whether to exclude those rows."
+    },
+    {
+      "id": "j-14",
+      "type": "short",
+      "difficulty": "medium",
+      "tags": [
+        "fan-out",
+        "communication"
+      ],
+      "prompt": "After a join your row count jumped from 12,065 to 23,977. What happened and how do you check?",
+      "answer": "The join fanned out: the right table has multiple rows per key (e.g. several line items per order), so each left row is repeated.\nCheck the grain of each side: `SELECT order_id, COUNT(*) FROM t GROUP BY 1 HAVING COUNT(*) > 1`. If you need order-level metrics, aggregate the many side to one row per key before joining, or use COUNT(DISTINCT o.id)."
+    }
+  ]
+}

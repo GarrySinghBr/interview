@@ -1,0 +1,176 @@
+{
+  "id": "commerce-metrics",
+  "title": "9. Commerce metrics (Shopify-style)",
+  "level": "Interview",
+  "summary": "GMV, AOV, net revenue, refunds, repeat rate, cohort retention, funnels, discount impact.",
+  "lesson": "| Metric | Typical definition (always confirm) |\n|---|---|\n| **GMV** | sum of order totals for completed orders in a period |\n| **AOV** | GMV / number of orders |\n| **Net revenue** | GMV minus refunds (and maybe discounts already applied) |\n| **Refund rate** | refunded orders / orders (or refunded $ / GMV) |\n| **Repeat purchase rate** | customers with 2+ orders / customers with 1+ order |\n| **Retention (cohort)** | % of a first-order-month cohort ordering again N months later |\n| **Conversion rate** | sessions with checkout_completed / sessions with page_view |\n| **Active merchants** | shops with at least one order in the period |\n\nThings that change the answer: test orders, duplicates, cancelled/pending, refunds, multiple currencies, time zones, partial periods. Saying these out loud is part of the score.",
+  "questions": [
+    {
+      "id": "m-01",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "metrics"
+      ],
+      "dataset": "store",
+      "prompt": "Monthly **GMV, orders and AOV** from clean_orders for 2026. Return `month`, `orders`, `gmv`, `aov` (2 decimals).",
+      "hints": [],
+      "solution": "SELECT date_trunc('month', created_at)::date AS month,\n       COUNT(*) AS orders, SUM(total_price) AS gmv, ROUND(SUM(total_price) / COUNT(*), 2) AS aov\nFROM clean_orders\nWHERE created_at >= '2026-01-01'\nGROUP BY 1 ORDER BY 1;",
+      "check": "ordered",
+      "explanation": "Classic KPI table. AOV = GMV / orders."
+    },
+    {
+      "id": "m-02",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "metrics",
+        "fan-out"
+      ],
+      "dataset": "store",
+      "prompt": "**Net revenue by shop**: gross (clean_orders), refunded (from `refunds`), net = gross - refunded. Return `shop_id`, `gross`, `refunded`, `net`, highest net first.",
+      "hints": [
+        "Aggregate refunds per order first."
+      ],
+      "solution": "WITH r AS (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id)\nSELECT o.shop_id,\n       SUM(o.total_price) AS gross,\n       COALESCE(SUM(r.refunded), 0) AS refunded,\n       SUM(o.total_price) - COALESCE(SUM(r.refunded), 0) AS net\nFROM clean_orders o\nLEFT JOIN r ON r.order_id = o.id\nGROUP BY o.shop_id\nORDER BY net DESC;",
+      "check": "unordered",
+      "explanation": "Pre-aggregate refunds per order to avoid fan-out; LEFT JOIN to keep orders without refunds; COALESCE the NULLs. Note: refunds are dated later than orders, so for a *monthly* net revenue you must decide whether refunds belong to the order month or the refund month."
+    },
+    {
+      "id": "m-03",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "metrics",
+        "interpretation"
+      ],
+      "dataset": "store",
+      "prompt": "Does a discount code change AOV? Using clean_orders, per normalised code (`NONE` when null): `code`, `orders`, `aov` (2 decimals), most orders first.",
+      "hints": [],
+      "solution": "SELECT COALESCE(upper(discount_code), 'NONE') AS code, COUNT(*) AS orders, ROUND(AVG(total_price), 2) AS aov FROM clean_orders GROUP BY 1 ORDER BY orders DESC;",
+      "check": "unordered",
+      "explanation": "Interpretation matters: higher AOV with a code may be selection (big baskets qualify for codes), not causation. That's the kind of caveat interviewers love."
+    },
+    {
+      "id": "m-04",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "funnel"
+      ],
+      "dataset": "store",
+      "prompt": "**Checkout funnel** (events, Sep-Oct 2026): number of sessions reaching each step, de-duplicated by session. Return `viewed`, `carted`, `started`, `completed`, `cvr_pct` (completed / viewed, 2 decimals).",
+      "hints": [
+        "One row per session with bool_or(...).",
+        "Then COUNT(*) FILTER per step."
+      ],
+      "solution": "WITH s AS (\n  SELECT session_id,\n         bool_or(event_type = 'page_view')          AS viewed,\n         bool_or(event_type = 'add_to_cart')        AS carted,\n         bool_or(event_type = 'checkout_started')   AS started,\n         bool_or(event_type = 'checkout_completed') AS completed\n  FROM events GROUP BY session_id\n)\nSELECT COUNT(*) FILTER (WHERE viewed) AS viewed,\n       COUNT(*) FILTER (WHERE carted) AS carted,\n       COUNT(*) FILTER (WHERE started) AS started,\n       COUNT(*) FILTER (WHERE completed) AS completed,\n       ROUND(100.0 * COUNT(*) FILTER (WHERE completed) / COUNT(*) FILTER (WHERE viewed), 2) AS cvr_pct\nFROM s;",
+      "check": "unordered",
+      "explanation": "Collapse events to one row per session first (some sessions log duplicate page_views, so counting raw events overstates the top of the funnel). `bool_or` = \"did this session ever do X\". Funnel analysis was reported in a 2025 Shopify interview."
+    },
+    {
+      "id": "m-05",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "funnel"
+      ],
+      "dataset": "store",
+      "prompt": "Funnel **by shop**: sessions and conversion rate (completed / sessions, 2 decimals) per shop, lowest conversion first. Return `shop_id`, `sessions`, `completed`, `cvr_pct`.",
+      "hints": [],
+      "solution": "WITH s AS (\n  SELECT shop_id, session_id, bool_or(event_type = 'checkout_completed') AS completed\n  FROM events GROUP BY shop_id, session_id\n)\nSELECT shop_id, COUNT(*) AS sessions, COUNT(*) FILTER (WHERE completed) AS completed,\n       ROUND(100.0 * COUNT(*) FILTER (WHERE completed) / COUNT(*), 2) AS cvr_pct\nFROM s GROUP BY shop_id ORDER BY cvr_pct;",
+      "check": "unordered",
+      "explanation": "Same pattern, one more grouping level. Lowest-converting shops are where a merchant success team would look first."
+    },
+    {
+      "id": "m-06",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "retention",
+        "cohort"
+      ],
+      "dataset": "store",
+      "prompt": "**Cohort retention**: for customers whose first clean order was in Jan-Mar 2026, % of each monthly cohort ordering in month 0, 1, 2, 3 after their first order. Return `cohort`, `month_n`, `customers`, `pct` (1 decimal).",
+      "hints": [
+        "CTE 1: cohort = date_trunc('month', MIN(created_at)) per customer.",
+        "CTE 2: distinct (customer, months since cohort).",
+        "Divide by the month_n = 0 count (FIRST_VALUE)."
+      ],
+      "solution": "WITH firsts AS (\n  SELECT customer_id, date_trunc('month', MIN(created_at)) AS cohort\n  FROM clean_orders WHERE customer_id IS NOT NULL GROUP BY customer_id\n), activity AS (\n  SELECT DISTINCT o.customer_id, f.cohort,\n         ((EXTRACT(YEAR FROM o.created_at) - EXTRACT(YEAR FROM f.cohort)) * 12\n          + EXTRACT(MONTH FROM o.created_at) - EXTRACT(MONTH FROM f.cohort))::int AS month_n\n  FROM clean_orders o JOIN firsts f USING (customer_id)\n)\nSELECT cohort::date AS cohort, month_n, COUNT(*) AS customers,\n       ROUND(100.0 * COUNT(*) / FIRST_VALUE(COUNT(*)) OVER (PARTITION BY cohort ORDER BY month_n), 1) AS pct\nFROM activity\nWHERE cohort >= '2026-01-01' AND cohort < '2026-04-01' AND month_n <= 3\nGROUP BY cohort, month_n\nORDER BY cohort, month_n;",
+      "check": "ordered",
+      "explanation": "Steps: (1) first-order month per customer = cohort; (2) every month each customer was active, as months since cohort; (3) count per cohort x month_n, divided by the month-0 size. FIRST_VALUE over the aggregated rows grabs the cohort size. This is the \"customer retention scenario\" a data intern reported."
+    },
+    {
+      "id": "m-07",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "metrics"
+      ],
+      "dataset": "store",
+      "prompt": "**Active shops per month** in 2026: shops with at least one clean order. Return `month`, `active_shops`.",
+      "hints": [],
+      "solution": "SELECT date_trunc('month', created_at)::date AS month, COUNT(DISTINCT shop_id) AS active_shops FROM clean_orders WHERE created_at >= '2026-01-01' GROUP BY 1 ORDER BY 1;",
+      "check": "ordered",
+      "explanation": "COUNT(DISTINCT) per period. Merchant activity is a core Shopify metric."
+    },
+    {
+      "id": "m-08",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "metrics",
+        "dates"
+      ],
+      "dataset": "store",
+      "prompt": "**Black Friday / Cyber Monday 2025** (Nov 28 to Dec 1 inclusive) vs the 4 days before: orders and GMV for each window. Return `period`, `orders`, `gmv`.",
+      "hints": [],
+      "solution": "SELECT CASE WHEN created_at >= '2025-11-28' THEN 'bfcm' ELSE 'week_before' END AS period,\n       COUNT(*) AS orders, SUM(total_price) AS gmv\nFROM clean_orders\nWHERE created_at >= '2025-11-24' AND created_at < '2025-12-02'\nGROUP BY 1;",
+      "check": "unordered",
+      "explanation": "Bucket with CASE, aggregate. BFCM is Shopify's biggest weekend, so a spike question is very plausible."
+    },
+    {
+      "id": "m-09",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "retention",
+        "window"
+      ],
+      "dataset": "store",
+      "prompt": "**New vs returning customers per month** (clean_orders, 2026): an order is from a *new* customer if it's that customer's first-ever order. Return `month`, `new_customers`, `returning_customers` (distinct customers).",
+      "hints": [
+        "MIN(created_at) OVER (PARTITION BY customer_id)"
+      ],
+      "solution": "WITH o AS (\n  SELECT customer_id, created_at,\n         MIN(created_at) OVER (PARTITION BY customer_id) AS first_at\n  FROM clean_orders WHERE customer_id IS NOT NULL\n)\nSELECT date_trunc('month', created_at)::date AS month,\n       COUNT(DISTINCT customer_id) FILTER (WHERE date_trunc('month', first_at) = date_trunc('month', created_at)) AS new_customers,\n       COUNT(DISTINCT customer_id) FILTER (WHERE date_trunc('month', first_at) < date_trunc('month', created_at)) AS returning_customers\nFROM o\nWHERE created_at >= '2026-01-01'\nGROUP BY 1 ORDER BY 1;",
+      "check": "ordered",
+      "explanation": "A window MIN gives every row its customer's first order time without collapsing rows. Then classify each month's customers."
+    },
+    {
+      "id": "m-10",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "metrics"
+      ],
+      "dataset": "store",
+      "prompt": "**Top 5 customers by lifetime spend** (clean_orders) with their order count and first/last order dates. Return `customer_id`, `orders`, `spend`, `first_at`, `last_at`.",
+      "hints": [],
+      "solution": "SELECT customer_id, COUNT(*) AS orders, SUM(total_price) AS spend, MIN(created_at) AS first_at, MAX(created_at) AS last_at FROM clean_orders WHERE customer_id IS NOT NULL GROUP BY customer_id ORDER BY spend DESC LIMIT 5;",
+      "check": "ordered",
+      "explanation": "Customer-level rollups (a mini RFM: recency, frequency, monetary). Caveat: shops sell in different currencies."
+    },
+    {
+      "id": "m-11",
+      "type": "short",
+      "difficulty": "medium",
+      "tags": [
+        "interpretation",
+        "communication"
+      ],
+      "prompt": "GMV is up 20% month over month. What would you check before celebrating?",
+      "answer": "- Is the latest month complete? (partial months, time zone cut-offs)\n- Duplicates or test orders creeping in?\n- Mix effects: one large shop, a new channel, or a currency change?\n- Seasonality: compare to the same month last year (BFCM in November!).\n- Order count vs AOV: is growth from more orders or bigger orders?\n- Refunds: does net revenue grow too?"
+    }
+  ]
+}

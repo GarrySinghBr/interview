@@ -1,0 +1,248 @@
+{
+  "id": "foundations",
+  "title": "1. Relational foundations",
+  "level": "Basics",
+  "summary": "Tables, keys, grain, NULLs and the order a query actually runs in.",
+  "lesson": "**Why this matters:** most wrong answers in a SQL interview come from misunderstanding the *data*, not the syntax.\n\n- A **table** is a set of rows; every row has the same columns. Rows have **no inherent order** unless you `ORDER BY`.\n- A **primary key** (PK) uniquely identifies a row (`orders.id`). A **foreign key** (FK) points at another table's PK (`orders.shop_id -> shops.id`).\n- The **grain** of a table is \"what one row means\": one row per order, per line item, per event. Always say the grain out loud before aggregating.\n- **NULL** means *unknown / missing*. Any comparison with NULL (`=`, `<>`, `>`) yields NULL, not true or false. Use `IS NULL` / `IS NOT NULL`.\n- **Logical order of execution:** `FROM/JOIN -> WHERE -> GROUP BY -> HAVING -> SELECT (window functions here) -> DISTINCT -> ORDER BY -> LIMIT`. This explains why you can't use a `SELECT` alias in `WHERE`, but you can in `ORDER BY`.\n\nThe practice dataset (Shopify-style store) has: `shops`, `customers`, `products`, `orders`, `order_line_items`, `refunds`, `events`, plus a ready-made view `clean_orders`. Open the **Schema** panel to see the columns.",
+  "questions": [
+    {
+      "id": "f-01",
+      "type": "mcq",
+      "difficulty": "easy",
+      "tags": [
+        "grain"
+      ],
+      "prompt": "What does the **grain** of a table describe?",
+      "choices": [
+        "The number of columns",
+        "What one row represents (e.g. one order, one line item)",
+        "The table's primary key data type",
+        "How the table is sorted on disk"
+      ],
+      "answer": 1,
+      "explanation": "Grain = the meaning of a single row. `orders` is one row per order; `order_line_items` is one row per product line within an order. Mixing grains in a join is the #1 cause of inflated totals (fan-out)."
+    },
+    {
+      "id": "f-02",
+      "type": "mcq",
+      "difficulty": "easy",
+      "tags": [
+        "keys"
+      ],
+      "prompt": "Which statement about a **primary key** is true?",
+      "choices": [
+        "It can contain duplicates as long as they are not NULL",
+        "It uniquely identifies each row and cannot be NULL",
+        "Every table must have exactly two",
+        "It must be a text column"
+      ],
+      "answer": 1,
+      "explanation": "A primary key is unique and NOT NULL. A table has at most one primary key (which may span multiple columns: a composite key)."
+    },
+    {
+      "id": "f-03",
+      "type": "mcq",
+      "difficulty": "easy",
+      "tags": [
+        "keys"
+      ],
+      "prompt": "`orders.customer_id` references `customers.id`. What kind of key is `orders.customer_id`?",
+      "choices": [
+        "Primary key",
+        "Foreign key",
+        "Surrogate key",
+        "Candidate key"
+      ],
+      "answer": 1,
+      "explanation": "It points to another table's primary key, so it is a foreign key. In the practice data it can be NULL (guest checkout), which is allowed for an FK."
+    },
+    {
+      "id": "f-04",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "null"
+      ],
+      "prompt": "What does `SELECT NULL = NULL;` return in Postgres?",
+      "choices": [
+        "true",
+        "false",
+        "NULL",
+        "An error"
+      ],
+      "answer": 2,
+      "explanation": "Comparing anything to NULL gives NULL (unknown). That's why `WHERE col = NULL` matches nothing. Use `col IS NULL`, or `IS NOT DISTINCT FROM` for NULL-safe equality."
+    },
+    {
+      "id": "f-05",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "execution-order"
+      ],
+      "prompt": "Put these clauses in **logical execution order**: SELECT, WHERE, GROUP BY, ORDER BY, HAVING, FROM",
+      "choices": [
+        "SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY",
+        "FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY",
+        "FROM, GROUP BY, WHERE, HAVING, SELECT, ORDER BY",
+        "FROM, WHERE, SELECT, GROUP BY, HAVING, ORDER BY"
+      ],
+      "answer": 1,
+      "explanation": "FROM (and JOINs) builds the rows, WHERE filters rows, GROUP BY makes groups, HAVING filters groups, SELECT computes output (and window functions), then ORDER BY and LIMIT."
+    },
+    {
+      "id": "f-06",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "execution-order"
+      ],
+      "prompt": "Why does this fail? `SELECT total_price * 1.13 AS with_tax FROM orders WHERE with_tax > 100;`",
+      "choices": [
+        "`AS` is not allowed in Postgres",
+        "WHERE runs before SELECT, so the alias doesn't exist yet",
+        "You can't multiply NUMERIC by a decimal",
+        "WHERE can't compare to numbers"
+      ],
+      "answer": 1,
+      "explanation": "WHERE is evaluated before SELECT. Repeat the expression (`WHERE total_price * 1.13 > 100`) or wrap it in a subquery/CTE. ORDER BY *can* use the alias because it runs after SELECT."
+    },
+    {
+      "id": "f-07",
+      "type": "mcq",
+      "difficulty": "easy",
+      "tags": [
+        "ordering"
+      ],
+      "prompt": "Without an `ORDER BY`, in what order are rows returned?",
+      "choices": [
+        "Insertion order, guaranteed",
+        "Primary key order, guaranteed",
+        "No guaranteed order",
+        "Alphabetical order"
+      ],
+      "answer": 2,
+      "explanation": "SQL tables are unordered sets. You might *see* insertion order, but it isn't guaranteed. If order matters (top-N, LIMIT, presenting results), always ORDER BY."
+    },
+    {
+      "id": "f-08",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "types"
+      ],
+      "prompt": "Which data type should you use for **money** in Postgres?",
+      "choices": [
+        "REAL / FLOAT",
+        "NUMERIC(10,2)",
+        "TEXT",
+        "INTEGER cents is the only valid option"
+      ],
+      "answer": 1,
+      "explanation": "NUMERIC is exact decimal arithmetic. Floats introduce rounding error (0.1 + 0.2 <> 0.3). Integer cents is also a fine, common pattern, but NUMERIC is the direct answer."
+    },
+    {
+      "id": "f-09",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "types",
+        "dates"
+      ],
+      "prompt": "What's the difference between `TIMESTAMP` and `TIMESTAMPTZ` in Postgres?",
+      "choices": [
+        "None, they're aliases",
+        "TIMESTAMPTZ stores an absolute instant (converted to UTC internally) and displays in the session time zone; TIMESTAMP stores a wall-clock value with no zone",
+        "TIMESTAMP has more precision",
+        "TIMESTAMPTZ stores the time zone name alongside the value"
+      ],
+      "answer": 1,
+      "explanation": "TIMESTAMPTZ = a point in time; Postgres converts to UTC on input and to the session `TimeZone` on output. It doesn't store the zone name. Plain TIMESTAMP is just a date+time with no zone info, so you must know (or ask) what zone it represents. In the practice data, `orders.created_at` is UTC."
+    },
+    {
+      "id": "f-10",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "grain",
+        "aggregation"
+      ],
+      "prompt": "A table has one row per *order line item*. You want revenue per order. What must you do?",
+      "choices": [
+        "SUM(quantity * unit_price) GROUP BY order_id",
+        "SELECT DISTINCT order_id",
+        "COUNT(*) per order",
+        "Nothing, line items are already orders"
+      ],
+      "answer": 0,
+      "explanation": "Aggregating to the order grain means grouping by order_id and summing line revenue. Always move to the grain the question asks about."
+    },
+    {
+      "id": "f-11",
+      "type": "mcq",
+      "difficulty": "hard",
+      "tags": [
+        "types",
+        "gotcha"
+      ],
+      "prompt": "What does `SELECT 7 / 2;` return in Postgres?",
+      "choices": [
+        "3.5",
+        "3",
+        "4",
+        "An error"
+      ],
+      "answer": 1,
+      "explanation": "Integer / integer = integer division (truncates). Use `7.0 / 2`, `7::numeric / 2`, or multiply by `100.0` when computing percentages: `100.0 * a / b`."
+    },
+    {
+      "id": "f-12",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "null",
+        "aggregation"
+      ],
+      "prompt": "Which is **true** about `NULL` in aggregate functions?",
+      "choices": [
+        "SUM treats NULL as 0 and includes it",
+        "COUNT(col), SUM, AVG, MIN, MAX ignore NULLs; COUNT(*) counts all rows",
+        "AVG treats NULL as 0",
+        "Any NULL makes SUM return NULL"
+      ],
+      "answer": 1,
+      "explanation": "Aggregates skip NULLs. COUNT(*) counts rows regardless. So AVG(col) is the average of *non-null* values. If you want NULL treated as 0, use AVG(COALESCE(col, 0)) and say so."
+    },
+    {
+      "id": "f-13",
+      "type": "short",
+      "difficulty": "medium",
+      "tags": [
+        "concepts"
+      ],
+      "prompt": "Explain the difference between **OLTP** and **OLAP** in one or two sentences, and which one you're querying in an analytics interview.",
+      "answer": "OLTP (online transaction processing) systems handle many small reads/writes for running the app: normalised tables, row-oriented, e.g. the checkout database. OLAP (online analytical processing) systems serve large aggregate queries over history: often denormalised/star schemas in a columnar warehouse (BigQuery, Snowflake).\nIn an analytics interview you're writing OLAP-style queries (aggregations over many rows), even if the tables look like OLTP tables."
+    },
+    {
+      "id": "f-14",
+      "type": "short",
+      "difficulty": "easy",
+      "tags": [
+        "concepts"
+      ],
+      "prompt": "What is **normalisation** and why might an analytics table be deliberately *denormalised*?",
+      "answer": "Normalisation splits data into related tables so each fact is stored once (no repeated shop name on every order), which avoids update anomalies.\nAnalytics tables are often denormalised (e.g. an orders table that already includes shop_country) because it makes queries simpler and faster: fewer joins over huge tables. The trade-off is redundancy."
+    },
+    {
+      "id": "f-15",
+      "type": "short",
+      "difficulty": "medium",
+      "tags": [
+        "concepts",
+        "modeling"
+      ],
+      "prompt": "What's a **fact table** vs a **dimension table**? Give an example from the practice dataset.",
+      "answer": "A fact table records events/measurements at a grain, with numeric measures and foreign keys: `orders`, `order_line_items`, `events`, `refunds`.\nA dimension table describes the entities those facts refer to: `shops`, `customers`, `products`.\nTogether they form a star schema: facts in the middle, dimensions around them."
+    }
+  ]
+}

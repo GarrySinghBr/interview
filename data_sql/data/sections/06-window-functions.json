@@ -1,0 +1,243 @@
+{
+  "id": "window-functions",
+  "title": "6. Window functions",
+  "level": "Interview",
+  "summary": "ROW_NUMBER, RANK, DENSE_RANK, LAG/LEAD, running totals, frames, top-N per group. Reported directly by Shopify candidates.",
+  "lesson": "A window function computes a value **per row** using a set of related rows, *without collapsing rows* like GROUP BY does.\n\n```sql\nfn(...) OVER (\n  PARTITION BY shop_id          -- separate window per shop (optional)\n  ORDER BY created_at           -- order within the window\n  ROWS BETWEEN 6 PRECEDING AND CURRENT ROW   -- frame (optional)\n)\n```\n\n| Function | Use |\n|---|---|\n| `ROW_NUMBER()` | 1,2,3,4 unique numbering: dedupe, first/nth event |\n| `RANK()` | 1,2,2,4 ties share rank, gaps after |\n| `DENSE_RANK()` | 1,2,2,3 ties share rank, no gaps: top-N per group |\n| `LAG(x)` / `LEAD(x)` | previous / next row's value: growth, time between events |\n| `SUM(x) OVER (ORDER BY ...)` | running total |\n| `AVG(x) OVER (... ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)` | 7-row rolling average |\n| `FIRST_VALUE`, `NTILE(4)`, `PERCENT_RANK` | first in window, quartiles, percentiles |\n\nGotchas:\n- You **can't filter on a window function in WHERE** (it runs after WHERE). Wrap in a subquery/CTE, then filter.\n- With `ORDER BY` and no frame, the default frame is `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`: ties (same timestamp) are included together. Use `ROWS` for a strict row-by-row frame.\n- You can window over an aggregate: `SUM(SUM(x)) OVER ()` = grand total in a GROUP BY query (share of total).",
+  "questions": [
+    {
+      "id": "w-01",
+      "type": "mcq",
+      "difficulty": "easy",
+      "tags": [
+        "ranking"
+      ],
+      "prompt": "Scores 100, 90, 90, 80 ordered DESC. What does **DENSE_RANK** give?",
+      "choices": [
+        "1,2,3,4",
+        "1,2,2,4",
+        "1,2,2,3",
+        "1,1,2,3"
+      ],
+      "answer": 2,
+      "explanation": "DENSE_RANK: ties share a rank and the next rank is consecutive. RANK would give 1,2,2,4. ROW_NUMBER gives 1,2,3,4 (arbitrary tie order)."
+    },
+    {
+      "id": "w-02",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "concepts"
+      ],
+      "prompt": "What's the key difference between `GROUP BY shop_id` and `OVER (PARTITION BY shop_id)`?",
+      "choices": [
+        "None",
+        "GROUP BY collapses to one row per shop; PARTITION BY keeps every row and adds the per-shop value to each",
+        "PARTITION BY is faster",
+        "PARTITION BY only works with ROW_NUMBER"
+      ],
+      "answer": 1,
+      "explanation": "Window functions keep row-level detail, which is why they're perfect for 'each order and its shop's total' or 'share of shop total'."
+    },
+    {
+      "id": "w-03",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "row-number"
+      ],
+      "dataset": "store",
+      "prompt": "Number each customer's orders in time order (clean_orders, skip guests). Return `customer_id`, `id`, `created_at`, `order_number`.",
+      "hints": [
+        "ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at)"
+      ],
+      "solution": "SELECT customer_id, id, created_at, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at, id) AS order_number FROM clean_orders WHERE customer_id IS NOT NULL;",
+      "check": "unordered",
+      "explanation": "ROW_NUMBER partitioned by customer ordered by time = 1st, 2nd, 3rd order. Adding `id` as a tie-breaker keeps it deterministic."
+    },
+    {
+      "id": "w-04",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "row-number",
+        "top-n"
+      ],
+      "dataset": "store",
+      "prompt": "Each customer's **first order** only (clean_orders, no guests). Return `customer_id`, `id`, `created_at`, `total_price`.",
+      "hints": [
+        "Compute ROW_NUMBER in a subquery, filter outside."
+      ],
+      "solution": "SELECT customer_id, id, created_at, total_price\nFROM (\n  SELECT o.*, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at, id) AS rn\n  FROM clean_orders o\n  WHERE customer_id IS NOT NULL\n) t\nWHERE rn = 1;",
+      "check": "unordered",
+      "explanation": "The \"first/latest row per group\" pattern: ROW_NUMBER in a subquery, filter rn = 1 outside (window functions can't go in WHERE). Postgres shortcut: `SELECT DISTINCT ON (customer_id) ... ORDER BY customer_id, created_at`."
+    },
+    {
+      "id": "w-05",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "ranking",
+        "top-n"
+      ],
+      "dataset": "store",
+      "prompt": "**Top 3 products per shop** by revenue (line items of clean_orders, positive quantities only). Include ties. Return `shop_id`, `product_id`, `revenue`, `rk`.",
+      "hints": [
+        "Aggregate revenue per (shop, product) first.",
+        "DENSE_RANK() OVER (PARTITION BY shop_id ORDER BY revenue DESC)"
+      ],
+      "solution": "WITH pr AS (\n  SELECT o.shop_id, li.product_id, SUM(li.quantity * li.unit_price) AS revenue\n  FROM clean_orders o\n  JOIN order_line_items li ON li.order_id = o.id\n  WHERE li.quantity > 0\n  GROUP BY o.shop_id, li.product_id\n)\nSELECT shop_id, product_id, revenue, rk\nFROM (SELECT pr.*, DENSE_RANK() OVER (PARTITION BY shop_id ORDER BY revenue DESC) AS rk FROM pr) t\nWHERE rk <= 3\nORDER BY shop_id, rk;",
+      "check": "unordered",
+      "explanation": "Aggregate, rank within partition, filter. DENSE_RANK keeps ties (say why you picked it vs ROW_NUMBER). Excluding negative quantities: they're returns logged as lines, which is a judgement call to state."
+    },
+    {
+      "id": "w-06",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "lag"
+      ],
+      "dataset": "store",
+      "prompt": "Monthly GMV from clean_orders with the **previous month's GMV** next to it. Return `month` (date), `gmv`, `prev_gmv`.",
+      "hints": [
+        "LAG(gmv) OVER (ORDER BY month)"
+      ],
+      "solution": "WITH m AS (\n  SELECT date_trunc('month', created_at)::date AS month, SUM(total_price) AS gmv\n  FROM clean_orders GROUP BY 1\n)\nSELECT month, gmv, LAG(gmv) OVER (ORDER BY month) AS prev_gmv FROM m ORDER BY month;",
+      "check": "ordered",
+      "explanation": "LAG looks back one row in the window order. The first month's prev_gmv is NULL."
+    },
+    {
+      "id": "w-07",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "lag",
+        "metrics"
+      ],
+      "dataset": "store",
+      "prompt": "Extend it: add **month-over-month growth %** (1 decimal). Return `month`, `gmv`, `mom_pct`.",
+      "hints": [
+        "(gmv - LAG(gmv)) / LAG(gmv)"
+      ],
+      "solution": "WITH m AS (\n  SELECT date_trunc('month', created_at)::date AS month, SUM(total_price) AS gmv\n  FROM clean_orders GROUP BY 1\n)\nSELECT month, gmv,\n       ROUND(100.0 * (gmv - LAG(gmv) OVER (ORDER BY month)) / LAG(gmv) OVER (ORDER BY month), 1) AS mom_pct\nFROM m ORDER BY month;",
+      "check": "ordered",
+      "explanation": "Growth = (this - previous) / previous. Mention that the last month may be partial (data ends Oct 31 2026), which makes its growth misleading."
+    },
+    {
+      "id": "w-08",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "running-total"
+      ],
+      "dataset": "store",
+      "prompt": "**Running total** of daily GMV for October 2026 (clean_orders). Return `day`, `gmv`, `running_gmv`.",
+      "hints": [
+        "SUM(gmv) OVER (ORDER BY day)"
+      ],
+      "solution": "WITH d AS (\n  SELECT created_at::date AS day, SUM(total_price) AS gmv\n  FROM clean_orders\n  WHERE created_at >= '2026-10-01' AND created_at < '2026-11-01'\n  GROUP BY 1\n)\nSELECT day, gmv, SUM(gmv) OVER (ORDER BY day) AS running_gmv FROM d ORDER BY day;",
+      "check": "ordered",
+      "explanation": "SUM() OVER (ORDER BY ...) gives a cumulative sum. Days are unique here so the default RANGE frame is fine."
+    },
+    {
+      "id": "w-09",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "share-of-total"
+      ],
+      "dataset": "store",
+      "prompt": "Each shop's **share of total GMV** (clean_orders) in %, 2 decimals. Return `shop_id`, `gmv`, `share_pct`, largest first.",
+      "hints": [
+        "SUM(SUM(total_price)) OVER ()"
+      ],
+      "solution": "SELECT shop_id, SUM(total_price) AS gmv,\n       ROUND(100.0 * SUM(total_price) / SUM(SUM(total_price)) OVER (), 2) AS share_pct\nFROM clean_orders\nGROUP BY shop_id\nORDER BY gmv DESC;",
+      "check": "unordered",
+      "explanation": "`SUM(SUM(x)) OVER ()` = window over the aggregated rows, so it's the grand total. Empty `OVER ()` means the whole result set."
+    },
+    {
+      "id": "w-10",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "lag",
+        "dates"
+      ],
+      "dataset": "store",
+      "prompt": "**Days between orders**: for each customer's consecutive orders in clean_orders, compute the gap in days. Then return the average gap overall as `avg_days_between_orders` (1 decimal).",
+      "hints": [
+        "LAG(created_at) OVER (PARTITION BY customer_id ORDER BY created_at)",
+        "EXTRACT(EPOCH FROM interval) / 86400"
+      ],
+      "solution": "WITH g AS (\n  SELECT customer_id, created_at,\n         created_at - LAG(created_at) OVER (PARTITION BY customer_id ORDER BY created_at) AS gap\n  FROM clean_orders WHERE customer_id IS NOT NULL\n)\nSELECT ROUND((AVG(EXTRACT(EPOCH FROM gap)) / 86400)::numeric, 1) AS avg_days_between_orders\nFROM g WHERE gap IS NOT NULL;",
+      "check": "unordered",
+      "explanation": "Timestamp minus timestamp gives an interval; EXTRACT(EPOCH FROM interval) gives seconds; / 86400 gives days. (If both were DATE, subtraction would give an integer number of days directly.)"
+    },
+    {
+      "id": "w-11",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "ntile"
+      ],
+      "dataset": "store",
+      "prompt": "Split shops into **4 quartiles by GMV** (clean_orders) with NTILE. Return `shop_id`, `gmv`, `quartile` (1 = top).",
+      "hints": [],
+      "solution": "SELECT shop_id, SUM(total_price) AS gmv, NTILE(4) OVER (ORDER BY SUM(total_price) DESC) AS quartile FROM clean_orders GROUP BY shop_id;",
+      "check": "unordered",
+      "explanation": "NTILE(n) splits ordered rows into n roughly equal buckets. Handy for segmenting merchants (top quartile vs rest)."
+    },
+    {
+      "id": "w-12",
+      "type": "mcq",
+      "difficulty": "hard",
+      "tags": [
+        "frames",
+        "gotcha"
+      ],
+      "prompt": "Why might `SUM(x) OVER (ORDER BY created_at)` give the *same* running total on two different rows?",
+      "choices": [
+        "A bug in Postgres",
+        "The default frame is RANGE, so rows with the same created_at are peers and are summed together",
+        "SUM ignores ORDER BY",
+        "Because of NULLs"
+      ],
+      "answer": 1,
+      "explanation": "Default frame with ORDER BY = RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW, which includes all peers (ties). Use `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW` or add a unique tie-breaker to the ORDER BY."
+    },
+    {
+      "id": "w-13",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "execution-order"
+      ],
+      "prompt": "Can you write `WHERE ROW_NUMBER() OVER (...) = 1`?",
+      "choices": [
+        "Yes",
+        "No: window functions are computed after WHERE; filter in an outer query",
+        "Only in Postgres 16+",
+        "Only with PARTITION BY"
+      ],
+      "answer": 1,
+      "explanation": "Wrap it: `SELECT * FROM (SELECT ..., ROW_NUMBER() OVER (...) rn FROM t) x WHERE rn = 1`. (Some warehouses offer QUALIFY; Postgres doesn't.)"
+    },
+    {
+      "id": "w-14",
+      "type": "sql",
+      "difficulty": "hard",
+      "tags": [
+        "row-number",
+        "pivot"
+      ],
+      "dataset": "store",
+      "prompt": "Each customer's **second order** date and the days from first to second (clean_orders). Return `customer_id`, `first_at`, `second_at`, `days_to_second` (1 decimal). Only customers with 2+ orders.",
+      "hints": [
+        "ROW_NUMBER, then MAX(...) FILTER (WHERE n = 2)"
+      ],
+      "solution": "WITH ranked AS (\n  SELECT customer_id, created_at,\n         ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at, id) AS n\n  FROM clean_orders WHERE customer_id IS NOT NULL\n), firsts AS (\n  SELECT customer_id,\n         MAX(created_at) FILTER (WHERE n = 1) AS first_at,\n         MAX(created_at) FILTER (WHERE n = 2) AS second_at\n  FROM ranked GROUP BY customer_id\n)\nSELECT customer_id, first_at, second_at,\n       ROUND((EXTRACT(EPOCH FROM second_at - first_at) / 86400)::numeric, 1) AS days_to_second\nFROM firsts WHERE second_at IS NOT NULL;",
+      "check": "unordered",
+      "explanation": "Number the orders, then pivot n=1 and n=2 into columns with FILTER. Alternative: LEAD(created_at) on the first row."
+    }
+  ]
+}

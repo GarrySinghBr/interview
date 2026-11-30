@@ -1,0 +1,277 @@
+{
+  "id": "select-basics",
+  "title": "2. SELECT, filtering and sorting",
+  "level": "Basics",
+  "summary": "SELECT, WHERE, ORDER BY, LIMIT, DISTINCT, CASE, LIKE/ILIKE, IN, BETWEEN, COALESCE.",
+  "lesson": "```sql\nSELECT col, expr AS alias          -- what to return\nFROM table\nWHERE condition                    -- filter rows (AND / OR / NOT, use parentheses!)\nORDER BY col DESC NULLS LAST       -- sort\nLIMIT 10;                          -- keep first N (only meaningful with ORDER BY)\n```\n\nHandy filters: `IN ('a','b')`, `BETWEEN a AND b` (inclusive on both ends), `LIKE 'Maple%'` (case-sensitive), `ILIKE` (case-insensitive, Postgres), `IS NULL`.\n\nExpressions: `CASE WHEN ... THEN ... ELSE ... END`, `COALESCE(a, b)` (first non-null), `NULLIF(a, b)` (NULL if equal: great for avoiding divide-by-zero), casts with `::numeric`, `::date`, `::text`.\n\n**Tip:** in the interview, start every table with `SELECT * FROM t LIMIT 5;` and say what you notice.",
+  "questions": [
+    {
+      "id": "s-01",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "select"
+      ],
+      "dataset": "store",
+      "prompt": "Show the first 5 rows of the `orders` table so you can see what the columns look like.",
+      "hints": [
+        "Use LIMIT."
+      ],
+      "solution": "SELECT * FROM orders LIMIT 5;",
+      "check": "columns",
+      "explanation": "`SELECT * ... LIMIT 5` is the standard first look at a table. Without ORDER BY, *which* 5 rows you get isn't guaranteed, which is fine for a peek."
+    },
+    {
+      "id": "s-02",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "select",
+        "order-by"
+      ],
+      "dataset": "store",
+      "prompt": "List the `id`, `name`, and `plan` of every shop, sorted by name A-Z.",
+      "hints": [
+        "ORDER BY name"
+      ],
+      "solution": "SELECT id, name, plan FROM shops ORDER BY name;",
+      "check": "ordered",
+      "explanation": "ORDER BY defaults to ascending."
+    },
+    {
+      "id": "s-03",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "where"
+      ],
+      "dataset": "store",
+      "prompt": "Find all orders with `total_price` greater than 300. Return `id`, `shop_id`, `total_price`, highest first.",
+      "hints": [
+        "WHERE total_price > 300"
+      ],
+      "solution": "SELECT id, shop_id, total_price FROM orders WHERE total_price > 300 ORDER BY total_price DESC, id;",
+      "check": "unordered",
+      "explanation": "Filter with WHERE, then sort. Adding `id` as a tie-breaker makes the order deterministic."
+    },
+    {
+      "id": "s-04",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "distinct",
+        "exploration"
+      ],
+      "dataset": "store",
+      "prompt": "What distinct values does `orders.status` take? Return one row per status, sorted.",
+      "hints": [
+        "SELECT DISTINCT ..."
+      ],
+      "solution": "SELECT DISTINCT status FROM orders ORDER BY status;",
+      "check": "ordered",
+      "explanation": "DISTINCT removes duplicate rows. Knowing the categorical values is step one of exploration: here you find `paid`, `refunded`, `partially_refunded`, `cancelled`, `pending`."
+    },
+    {
+      "id": "s-05",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "where",
+        "gotcha"
+      ],
+      "dataset": "store",
+      "prompt": "Return the orders placed through the `pos` **or** `shop_app` channels that are `paid`. Columns: `id`, `channel`, `status`.",
+      "hints": [
+        "Use IN (...) for the channels.",
+        "Watch AND/OR precedence."
+      ],
+      "solution": "SELECT id, channel, status FROM orders WHERE channel IN ('pos', 'shop_app') AND status = 'paid';",
+      "check": "unordered",
+      "explanation": "IN avoids precedence bugs. The tempting `WHERE channel = 'pos' OR channel = 'shop_app' AND status = 'paid'` is wrong: AND binds tighter than OR, so it returns *all* pos orders. Use IN or parentheses."
+    },
+    {
+      "id": "s-06",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "where",
+        "data-quality"
+      ],
+      "dataset": "store",
+      "prompt": "Find shops whose `country` is Canada **regardless of casing** (the data has `CA`, `Ca`...). Return `id`, `name`, `country`.",
+      "hints": [
+        "upper(country) or ILIKE"
+      ],
+      "solution": "SELECT id, name, country FROM shops WHERE upper(country) = 'CA';",
+      "check": "unordered",
+      "explanation": "Normalising with `upper()` / `lower()` handles messy categorical data. Mentioning that you *noticed* the inconsistent casing is exactly the data skepticism interviewers look for."
+    },
+    {
+      "id": "s-07",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "like"
+      ],
+      "dataset": "store",
+      "prompt": "Find products whose title contains the word `Mug` (any position). Return `id`, `title`, `price`.",
+      "hints": [
+        "LIKE '%Mug%'"
+      ],
+      "solution": "SELECT id, title, price FROM products WHERE title LIKE '%Mug%';",
+      "check": "unordered",
+      "explanation": "`%` matches any sequence of characters, `_` matches exactly one. Use ILIKE for case-insensitive matching."
+    },
+    {
+      "id": "s-08",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "null"
+      ],
+      "dataset": "store",
+      "prompt": "Find orders that **have no discount code**. Return `id`, `discount_code`, and limit nothing.",
+      "hints": [
+        "Not `= NULL`!"
+      ],
+      "solution": "SELECT id, discount_code FROM orders WHERE discount_code IS NULL;",
+      "check": "unordered",
+      "explanation": "`WHERE discount_code = NULL` returns zero rows because `= NULL` is never true. Always `IS NULL`."
+    },
+    {
+      "id": "s-09",
+      "type": "sql",
+      "difficulty": "easy",
+      "tags": [
+        "order-by",
+        "limit"
+      ],
+      "dataset": "store",
+      "prompt": "Show the 10 most recent orders: `id`, `created_at`, `total_price`.",
+      "hints": [
+        "ORDER BY created_at DESC LIMIT 10"
+      ],
+      "solution": "SELECT id, created_at, total_price FROM orders ORDER BY created_at DESC, id DESC LIMIT 10;",
+      "check": "ordered",
+      "explanation": "ORDER BY ... DESC + LIMIT is the top-N pattern."
+    },
+    {
+      "id": "s-10",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "case"
+      ],
+      "dataset": "store",
+      "prompt": "Label each product's price as `'free'` (0), `'budget'` (< 25), `'mid'` (25 to < 75) or `'premium'` (>= 75). Return `id`, `price`, `price_band`.",
+      "hints": [
+        "CASE WHEN ... THEN ... END"
+      ],
+      "solution": "SELECT id, price,\n       CASE WHEN price = 0 THEN 'free'\n            WHEN price < 25 THEN 'budget'\n            WHEN price < 75 THEN 'mid'\n            ELSE 'premium' END AS price_band\nFROM products;",
+      "check": "unordered",
+      "explanation": "CASE evaluates branches top to bottom and returns the first match, so order the conditions carefully. You'll find products 7 and 88 are priced 0: worth flagging as data quality (free samples?)."
+    },
+    {
+      "id": "s-11",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "null",
+        "coalesce"
+      ],
+      "dataset": "store",
+      "prompt": "For every customer return `id` and a `contact` column that shows the email, or `'no email'` when it's missing.",
+      "hints": [
+        "COALESCE"
+      ],
+      "solution": "SELECT id, COALESCE(email, 'no email') AS contact FROM customers;",
+      "check": "unordered",
+      "explanation": "COALESCE returns its first non-NULL argument. It's the go-to for defaults and for turning NULL counts into 0."
+    },
+    {
+      "id": "s-12",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "dates",
+        "gotcha"
+      ],
+      "dataset": "store",
+      "prompt": "Find orders created in **October 2026** (UTC). Return `id` and `created_at`. Use a half-open range.",
+      "hints": [
+        "created_at >= '2026-10-01' AND created_at < '2026-11-01'"
+      ],
+      "solution": "SELECT id, created_at FROM orders WHERE created_at >= '2026-10-01' AND created_at < '2026-11-01';",
+      "check": "unordered",
+      "explanation": "`BETWEEN '2026-10-01' AND '2026-10-31'` silently drops everything after midnight on Oct 31 (because '2026-10-31' means 00:00:00). A half-open range `>= start AND < next_start` is always correct for timestamps."
+    },
+    {
+      "id": "s-13",
+      "type": "sql",
+      "difficulty": "medium",
+      "tags": [
+        "order-by",
+        "limit"
+      ],
+      "dataset": "store",
+      "prompt": "Show the 5 *cheapest non-free* products, cheapest first. Return `id`, `title`, `price`. Break ties by `id`.",
+      "hints": [],
+      "solution": "SELECT id, title, price FROM products WHERE price > 0 ORDER BY price, id LIMIT 5;",
+      "check": "ordered",
+      "explanation": "Excluding the 0-priced rows is a judgement call: say it out loud (\"I'm treating 0 as a placeholder, not a real price\")."
+    },
+    {
+      "id": "s-14",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "null",
+        "order-by"
+      ],
+      "prompt": "What does `ORDER BY discount_code` do with NULL values in Postgres by default?",
+      "choices": [
+        "Puts NULLs first",
+        "Puts NULLs last (ascending); first when DESC",
+        "Removes them",
+        "Raises an error"
+      ],
+      "answer": 1,
+      "explanation": "Postgres treats NULL as larger than any value: last for ASC, first for DESC. Override with `NULLS FIRST` / `NULLS LAST`. This bites people doing `ORDER BY revenue DESC LIMIT 10` when revenue can be NULL."
+    },
+    {
+      "id": "s-15",
+      "type": "mcq",
+      "difficulty": "easy",
+      "tags": [
+        "where"
+      ],
+      "prompt": "`WHERE quantity BETWEEN 1 AND 3` matches which quantities?",
+      "choices": [
+        "2 only",
+        "1, 2 and 3",
+        "1 and 2",
+        "2 and 3"
+      ],
+      "answer": 1,
+      "explanation": "BETWEEN is inclusive on both ends."
+    },
+    {
+      "id": "s-16",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "null",
+        "gotcha"
+      ],
+      "prompt": "What does `NULLIF(count, 0)` help you avoid in `revenue / NULLIF(count, 0)`?",
+      "choices": [
+        "Integer division",
+        "Division-by-zero errors (returns NULL instead)",
+        "Rounding errors",
+        "Duplicate rows"
+      ],
+      "answer": 1,
+      "explanation": "NULLIF(a, b) returns NULL when a = b, and dividing by NULL gives NULL instead of an error. Wrap in COALESCE if you want 0."
+    }
+  ]
+}

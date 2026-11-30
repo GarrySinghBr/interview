@@ -1,0 +1,116 @@
+{
+  "id": "interview-craft",
+  "title": "11. The interview itself: talking, structure and AI",
+  "level": "Interview",
+  "summary": "How the Craft Assessment is scored, what to say, and how to use AI well. Practice these out loud.",
+  "lesson": "**Format:** 45 min Google Meet + CoderPad (Postgres). ~35 min exercise, then your questions. Usually 3-4 building questions on one dataset: Q1-Q2 quick aggregations, Q3 harder (date spine / window), Q4 often unreached. AI, Google and Stack Overflow are explicitly allowed.\n\n**What they score** (from the prep doc): curiosity and structure, communication, correctness and data skepticism, AI fluency.\n\n**The loop for every question:** *clarify -> orient -> check -> answer -> interpret.*\n\n**Pacing:** bank Q1 and Q2 fast (under ~5 min each). Candidates who failed ran out of time before Q4.\n\n**Using AI well:** ask for syntax or a skeleton (\"Postgres: date spine for March 2026 left-joined to orders\"), then read it, explain it, run it, sanity-check the result. Never paste-and-pray.",
+  "questions": [
+    {
+      "id": "i-01",
+      "type": "short",
+      "difficulty": "easy",
+      "tags": [
+        "communication"
+      ],
+      "prompt": "Say out loud how you'd open the session after the interviewer shares the dataset.",
+      "answer": "\"Thanks. Before I jump in, can I take a minute to look at the tables? I'll check row counts, date ranges and a few sample rows so I understand the grain. I'll talk through what I see as I go, and stop me if anything's off.\""
+    },
+    {
+      "id": "i-02",
+      "type": "short",
+      "difficulty": "medium",
+      "tags": [
+        "communication",
+        "clarify"
+      ],
+      "prompt": "The interviewer asks: \"Which shop is growing fastest?\" List the clarifying questions you'd ask (aim for 3).",
+      "answer": "- Growing in what: GMV, orders, or customers?\n- Over what period, and compared to what (MoM, YoY, last 90 days vs prior 90)?\n- Absolute or relative growth? (A tiny shop doubling vs a big shop +10%.)\n- Any minimum size to avoid noise?\n- Exclude test/cancelled orders, and does currency matter?"
+    },
+    {
+      "id": "i-03",
+      "type": "short",
+      "difficulty": "medium",
+      "tags": [
+        "data-skepticism"
+      ],
+      "prompt": "Your query returns a number that looks surprisingly high. What do you say and do?",
+      "answer": "\"That looks higher than I'd expect, let me sanity check before we trust it.\"\nThen: check row counts before/after joins (fan-out?), check for duplicates/test rows, compare against a simpler query (e.g. total from orders alone), spot-check one entity by hand. Say what you found."
+    },
+    {
+      "id": "i-04",
+      "type": "short",
+      "difficulty": "medium",
+      "tags": [
+        "ai"
+      ],
+      "prompt": "How do you describe using AI in the interview? Give an example prompt.",
+      "answer": "Narrate it: \"I'll ask the assistant for the generate_series syntax, then I'll read it before running.\"\nExample prompt: \"Postgres. Table orders(id, shop_id, created_at timestamp). Write a query that returns every day in March 2026 with the count of orders for shop 19, showing 0 for days with no orders.\"\nThen: read the output, explain each part (spine, LEFT JOIN, filter in ON, COUNT(o.id)), run it, verify a known day."
+    },
+    {
+      "id": "i-05",
+      "type": "short",
+      "difficulty": "medium",
+      "tags": [
+        "pacing",
+        "communication"
+      ],
+      "prompt": "You're stuck on Q3 with 10 minutes left. What do you do?",
+      "answer": "Say where you are and what you're trying: \"I've got the daily counts; I'm missing the days with zero orders. My plan is a date spine with generate_series left-joined to these counts.\"\nAsk if they're happy with the approach (interviewers often hint), use AI for syntax, and get a partial but correct result running rather than a perfect one in your head. Mention what you'd do with more time."
+    },
+    {
+      "id": "i-06",
+      "type": "short",
+      "difficulty": "easy",
+      "tags": [
+        "communication",
+        "interpretation"
+      ],
+      "prompt": "After producing a result, what does \"interpret\" mean in the clarify/orient/check/answer/interpret loop?",
+      "answer": "Say what the numbers mean for the business in one or two sentences, plus a caveat and a next step. E.g. \"Shop 19 had zero orders Mar 10-16, which looks like an outage rather than demand. I'd check the events table for the same days to confirm, and exclude that week from growth comparisons.\""
+    },
+    {
+      "id": "i-07",
+      "type": "short",
+      "difficulty": "easy",
+      "tags": [
+        "questions"
+      ],
+      "prompt": "Prepare 2 questions to ask the interviewer at the end (Data Internship).",
+      "answer": "Examples:\n- \"What does a typical first project look like for a data intern on your team?\"\n- \"How do data people at Shopify work with engineering and product: who decides what gets measured?\"\n- \"What's something about Shopify's data stack you think is underrated?\"\n- \"What separates interns who get return offers?\""
+    },
+    {
+      "id": "i-08",
+      "type": "mcq",
+      "difficulty": "easy",
+      "tags": [
+        "pacing"
+      ],
+      "prompt": "In a 35-minute exercise with 4 building questions, what's the best pacing strategy?",
+      "choices": [
+        "Perfect Q1 before moving on, however long it takes",
+        "Bank Q1 and Q2 quickly, leave the most time for Q3 (usually the date/window one)",
+        "Skip to the hardest question first",
+        "Spend 15 minutes exploring before Q1"
+      ],
+      "answer": 1,
+      "explanation": "Quick, correct early answers buy time for the hard one. A few minutes of orientation is good; 15 is too much."
+    },
+    {
+      "id": "i-09",
+      "type": "mcq",
+      "difficulty": "medium",
+      "tags": [
+        "ai"
+      ],
+      "prompt": "Which use of AI is most likely to score well?",
+      "choices": [
+        "Paste the question into AI and run whatever comes back without comment",
+        "Refuse to use AI to show you know SQL",
+        "Use AI for syntax/skeletons, then explain, run and verify the output out loud",
+        "Use AI only for the final answer"
+      ],
+      "answer": 2,
+      "explanation": "The prep doc and candidate reports agree: they want AI fluency *and* ownership. \"Make sure you understand the code.\""
+    }
+  ]
+}
