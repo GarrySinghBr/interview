@@ -9,6 +9,7 @@
       "id": "d-01",
       "type": "sql",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "dates"
       ],
@@ -25,6 +26,7 @@
       "id": "d-02",
       "type": "sql",
       "difficulty": "easy",
+      "track": "main",
       "tags": [
         "dates"
       ],
@@ -39,6 +41,7 @@
       "id": "d-03",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "dates"
       ],
@@ -53,6 +56,7 @@
       "id": "d-04",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "dates"
       ],
@@ -67,6 +71,7 @@
       "id": "d-05",
       "type": "sql",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "date-spine"
       ],
@@ -83,6 +88,7 @@
       "id": "d-06",
       "type": "sql",
       "difficulty": "hard",
+      "track": "main",
       "tags": [
         "date-spine",
         "zero-fill"
@@ -102,6 +108,7 @@
       "id": "d-07",
       "type": "sql",
       "difficulty": "hard",
+      "track": "main",
       "tags": [
         "date-spine",
         "cross-join"
@@ -121,6 +128,7 @@
       "id": "d-08",
       "type": "sql",
       "difficulty": "hard",
+      "track": "main",
       "tags": [
         "rolling",
         "window",
@@ -141,6 +149,7 @@
       "id": "d-09",
       "type": "sql",
       "difficulty": "hard",
+      "track": "extra",
       "tags": [
         "rolling",
         "zero-fill"
@@ -158,6 +167,7 @@
       "id": "d-10",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "dates",
         "lag"
@@ -173,6 +183,7 @@
       "id": "d-11",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "timezones"
       ],
@@ -187,6 +198,7 @@
       "id": "d-12",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "dates"
       ],
@@ -204,6 +216,7 @@
       "id": "d-13",
       "type": "mcq",
       "difficulty": "hard",
+      "track": "main",
       "tags": [
         "rolling",
         "gotcha"
@@ -222,6 +235,7 @@
       "id": "d-14",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "performance"
       ],
@@ -239,6 +253,7 @@
       "id": "d-15",
       "type": "sql",
       "difficulty": "hard",
+      "track": "main",
       "tags": [
         "gaps-islands",
         "date-spine"

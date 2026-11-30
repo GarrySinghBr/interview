@@ -9,6 +9,7 @@
       "id": "f-01",
       "type": "mcq",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "grain"
       ],
@@ -26,6 +27,7 @@
       "id": "f-02",
       "type": "mcq",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "keys"
       ],
@@ -43,6 +45,7 @@
       "id": "f-03",
       "type": "mcq",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "keys"
       ],
@@ -60,6 +63,7 @@
       "id": "f-04",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "null"
       ],
@@ -77,6 +81,7 @@
       "id": "f-05",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "execution-order"
       ],
@@ -94,6 +99,7 @@
       "id": "f-06",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "execution-order"
       ],
@@ -111,6 +117,7 @@
       "id": "f-07",
       "type": "mcq",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "ordering"
       ],
@@ -128,6 +135,7 @@
       "id": "f-08",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "types"
       ],
@@ -145,6 +153,7 @@
       "id": "f-09",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "types",
         "dates"
@@ -163,6 +172,7 @@
       "id": "f-10",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "grain",
         "aggregation"
@@ -181,6 +191,7 @@
       "id": "f-11",
       "type": "mcq",
       "difficulty": "hard",
+      "track": "main",
       "tags": [
         "types",
         "gotcha"
@@ -199,6 +210,7 @@
       "id": "f-12",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "null",
         "aggregation"
@@ -217,6 +229,7 @@
       "id": "f-13",
       "type": "short",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "concepts"
       ],
@@ -227,6 +240,7 @@
       "id": "f-14",
       "type": "short",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "concepts"
       ],
@@ -237,6 +251,7 @@
       "id": "f-15",
       "type": "short",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "concepts",
         "modeling"

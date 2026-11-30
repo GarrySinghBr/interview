@@ -9,6 +9,7 @@
       "id": "a-01",
       "type": "sql",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "count"
       ],
@@ -23,6 +24,7 @@
       "id": "a-02",
       "type": "sql",
       "difficulty": "easy",
+      "track": "main",
       "tags": [
         "group-by"
       ],
@@ -39,6 +41,7 @@
       "id": "a-03",
       "type": "sql",
       "difficulty": "easy",
+      "track": "main",
       "tags": [
         "sum",
         "metrics"
@@ -54,6 +57,7 @@
       "id": "a-04",
       "type": "sql",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "avg",
         "group-by"
@@ -71,6 +75,7 @@
       "id": "a-05",
       "type": "sql",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "count"
       ],
@@ -87,6 +92,7 @@
       "id": "a-06",
       "type": "sql",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "filter",
         "null"
@@ -105,6 +111,7 @@
       "id": "a-07",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "having"
       ],
@@ -121,6 +128,7 @@
       "id": "a-08",
       "type": "sql",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "filter",
         "metrics"
@@ -138,6 +146,7 @@
       "id": "a-09",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "group-by"
       ],
@@ -152,6 +161,7 @@
       "id": "a-10",
       "type": "sql",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "filter",
         "pivot"
@@ -169,6 +179,7 @@
       "id": "a-11",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "subquery",
         "group-by"
@@ -186,6 +197,7 @@
       "id": "a-12",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "median",
         "stats"
@@ -203,6 +215,7 @@
       "id": "a-13",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "null"
       ],
@@ -220,6 +233,7 @@
       "id": "a-14",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "group-by"
       ],
@@ -237,6 +251,7 @@
       "id": "a-15",
       "type": "mcq",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "count",
         "null"
@@ -255,6 +270,7 @@
       "id": "a-16",
       "type": "short",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "communication",
         "metrics"

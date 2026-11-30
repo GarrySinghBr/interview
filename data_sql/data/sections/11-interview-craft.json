@@ -9,6 +9,7 @@
       "id": "i-01",
       "type": "short",
       "difficulty": "easy",
+      "track": "main",
       "tags": [
         "communication"
       ],
@@ -19,6 +20,7 @@
       "id": "i-02",
       "type": "short",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "communication",
         "clarify"
@@ -30,6 +32,7 @@
       "id": "i-03",
       "type": "short",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "data-skepticism"
       ],
@@ -40,6 +43,7 @@
       "id": "i-04",
       "type": "short",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "ai"
       ],
@@ -50,6 +54,7 @@
       "id": "i-05",
       "type": "short",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "pacing",
         "communication"
@@ -61,6 +66,7 @@
       "id": "i-06",
       "type": "short",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "communication",
         "interpretation"
@@ -72,6 +78,7 @@
       "id": "i-07",
       "type": "short",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "questions"
       ],
@@ -82,6 +89,7 @@
       "id": "i-08",
       "type": "mcq",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "pacing"
       ],
@@ -99,6 +107,7 @@
       "id": "i-09",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "ai"
       ],

@@ -9,6 +9,7 @@
       "id": "s-01",
       "type": "sql",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "select"
       ],
@@ -25,6 +26,7 @@
       "id": "s-02",
       "type": "sql",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "select",
         "order-by"
@@ -42,6 +44,7 @@
       "id": "s-03",
       "type": "sql",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "where"
       ],
@@ -58,6 +61,7 @@
       "id": "s-04",
       "type": "sql",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "distinct",
         "exploration"
@@ -75,6 +79,7 @@
       "id": "s-05",
       "type": "sql",
       "difficulty": "easy",
+      "track": "main",
       "tags": [
         "where",
         "gotcha"
@@ -93,6 +98,7 @@
       "id": "s-06",
       "type": "sql",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "where",
         "data-quality"
@@ -110,6 +116,7 @@
       "id": "s-07",
       "type": "sql",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "like"
       ],
@@ -126,6 +133,7 @@
       "id": "s-08",
       "type": "sql",
       "difficulty": "easy",
+      "track": "main",
       "tags": [
         "null"
       ],
@@ -142,6 +150,7 @@
       "id": "s-09",
       "type": "sql",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "order-by",
         "limit"
@@ -159,6 +168,7 @@
       "id": "s-10",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "case"
       ],
@@ -175,6 +185,7 @@
       "id": "s-11",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "null",
         "coalesce"
@@ -192,6 +203,7 @@
       "id": "s-12",
       "type": "sql",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "dates",
         "gotcha"
@@ -209,6 +221,7 @@
       "id": "s-13",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "order-by",
         "limit"
@@ -224,6 +237,7 @@
       "id": "s-14",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "null",
         "order-by"
@@ -242,6 +256,7 @@
       "id": "s-15",
       "type": "mcq",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "where"
       ],
@@ -259,6 +274,7 @@
       "id": "s-16",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "null",
         "gotcha"

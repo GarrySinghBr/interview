@@ -24,5 +24,41 @@
     "sections/11-interview-craft.json",
     "sections/12-mock-a.json",
     "sections/13-mock-b.json"
-  ]
+  ],
+  "plan": {
+    "title": "3-day plan (Main set)",
+    "description": "The Main set covers what the Craft Assessment is most likely to test. Do these first; Extra is for spare time.",
+    "days": [
+      {
+        "title": "Day 1: Foundations, aggregation and joins",
+        "note": "Q1/Q2-style questions. Aim to answer each SQL one in under 5 minutes.",
+        "sections": [
+          "foundations",
+          "select-basics",
+          "aggregation",
+          "joins",
+          "subqueries-ctes"
+        ]
+      },
+      {
+        "title": "Day 2: Window functions, dates and exploring data",
+        "note": "The hard question usually lives here. Do every SQL question in Dates.",
+        "sections": [
+          "window-functions",
+          "dates",
+          "exploration-quality"
+        ]
+      },
+      {
+        "title": "Day 3: Metrics, talking it through, and two timed mocks",
+        "note": "Run both mocks at 35 minutes, out loud. Then redo anything you starred.",
+        "sections": [
+          "commerce-metrics",
+          "interview-craft",
+          "mock-a",
+          "mock-b"
+        ]
+      }
+    ]
+  }
 }

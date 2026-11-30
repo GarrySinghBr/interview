@@ -9,6 +9,7 @@
       "id": "w-01",
       "type": "mcq",
       "difficulty": "easy",
+      "track": "main",
       "tags": [
         "ranking"
       ],
@@ -26,6 +27,7 @@
       "id": "w-02",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "concepts"
       ],
@@ -43,6 +45,7 @@
       "id": "w-03",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "row-number"
       ],
@@ -59,6 +62,7 @@
       "id": "w-04",
       "type": "sql",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "row-number",
         "top-n"
@@ -76,6 +80,7 @@
       "id": "w-05",
       "type": "sql",
       "difficulty": "hard",
+      "track": "main",
       "tags": [
         "ranking",
         "top-n"
@@ -94,6 +99,7 @@
       "id": "w-06",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "lag"
       ],
@@ -110,6 +116,7 @@
       "id": "w-07",
       "type": "sql",
       "difficulty": "hard",
+      "track": "main",
       "tags": [
         "lag",
         "metrics"
@@ -127,6 +134,7 @@
       "id": "w-08",
       "type": "sql",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "running-total"
       ],
@@ -143,6 +151,7 @@
       "id": "w-09",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "share-of-total"
       ],
@@ -159,6 +168,7 @@
       "id": "w-10",
       "type": "sql",
       "difficulty": "hard",
+      "track": "extra",
       "tags": [
         "lag",
         "dates"
@@ -177,6 +187,7 @@
       "id": "w-11",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "ntile"
       ],
@@ -191,6 +202,7 @@
       "id": "w-12",
       "type": "mcq",
       "difficulty": "hard",
+      "track": "main",
       "tags": [
         "frames",
         "gotcha"
@@ -209,6 +221,7 @@
       "id": "w-13",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "execution-order"
       ],
@@ -226,6 +239,7 @@
       "id": "w-14",
       "type": "sql",
       "difficulty": "hard",
+      "track": "extra",
       "tags": [
         "row-number",
         "pivot"

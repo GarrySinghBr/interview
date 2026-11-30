@@ -23,6 +23,9 @@ the data. "Reload dataset" in the sidebar rebuilds it anyway.
 
 ## Features
 
+- **Main set vs Extra**: 59 questions tagged `main` (what the interview most likely tests) and the rest `extra`.
+  A toggle in the sidebar switches between "Main" and "Main + Extra"; progress follows the toggle.
+- A **3-day plan** on the home page (defined in `manifest.json`), with progress per day
 - 13 sections, ~150 questions: theory, multiple choice, short answer (self-graded) and SQL exercises
 - In-browser Postgres with **Run** (`Ctrl/⌘+Enter`) and **Check answer** (`Ctrl/⌘+Shift+Enter`)
 - Progressive hints, reference solutions with explanations, "show expected output"
@@ -60,9 +63,18 @@ data_sql/
       "description": "..."
     }
   },
-  "sections": ["sections/01-foundations.json", "..."]
+  "sections": ["sections/01-foundations.json", "..."],
+  "plan": {                                  // optional study plan shown on the home page
+    "title": "3-day plan (Main set)",
+    "description": "...",
+    "days": [
+      { "title": "Day 1: ...", "note": "...", "sections": ["foundations", "joins"] }
+    ]
+  }
 }
 ```
+
+A plan day counts the **main** questions of the sections it lists.
 
 Every dataset script is executed once and cached in the browser. **Bump a dataset's `version`
 whenever you edit its SQL file** so browsers rebuild it. Dataset scripts should be re-runnable
@@ -92,6 +104,7 @@ Common to all types:
 | `id` | yes | unique across all files; progress is stored by id, so don't rename it |
 | `type` | yes | `mcq`, `multi`, `short` or `sql` |
 | `difficulty` | yes | `easy`, `medium` or `hard` |
+| `track` | no | `main` (default when missing) or `extra`. Main = must-do; Extra = only shown with "Main + Extra" |
 | `tags` | no | array of strings; searchable, first 3 shown |
 | `prompt` | yes | Markdown |
 | `explanation` | no | Markdown, shown after checking / revealing |

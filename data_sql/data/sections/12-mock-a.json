@@ -11,6 +11,7 @@
       "id": "ma-1",
       "type": "sql",
       "difficulty": "easy",
+      "track": "main",
       "tags": [
         "mock",
         "aggregation"
@@ -28,6 +29,7 @@
       "id": "ma-2",
       "type": "sql",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "mock",
         "window"
@@ -45,6 +47,7 @@
       "id": "ma-3",
       "type": "sql",
       "difficulty": "hard",
+      "track": "main",
       "tags": [
         "mock",
         "date-spine",
@@ -65,6 +68,7 @@
       "id": "ma-4",
       "type": "sql",
       "difficulty": "hard",
+      "track": "main",
       "tags": [
         "mock",
         "growth"

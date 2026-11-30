@@ -11,6 +11,7 @@
       "id": "mb-1",
       "type": "sql",
       "difficulty": "easy",
+      "track": "main",
       "tags": [
         "mock",
         "aggregation"
@@ -26,6 +27,7 @@
       "id": "mb-2",
       "type": "sql",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "mock",
         "window"
@@ -43,6 +45,7 @@
       "id": "mb-3",
       "type": "sql",
       "difficulty": "hard",
+      "track": "main",
       "tags": [
         "mock",
         "funnel",
@@ -62,6 +65,7 @@
       "id": "mb-4",
       "type": "sql",
       "difficulty": "hard",
+      "track": "main",
       "tags": [
         "mock",
         "retention"

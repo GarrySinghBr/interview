@@ -25,8 +25,8 @@ const app = {
 
 const store = loadStore();
 function loadStore() {
-  try { return Object.assign({ q: {}, starred: {}, timers: {}, last: null }, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); }
-  catch { return { q: {}, starred: {}, timers: {}, last: null }; }
+  try { return Object.assign({ q: {}, starred: {}, timers: {}, last: null, track: 'main' }, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); }
+  catch { return { q: {}, starred: {}, timers: {}, last: null, track: 'main' }; }
 }
 let saveTimer = null;
 function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => localStorage.setItem(STORE_KEY, JSON.stringify(store)), 150); }
@@ -38,6 +38,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 let md = (s) => `<p>${esc(s).replace(/\n/g, '<br>')}</p>`;
 function h(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
 function isDone(id) { return store.q[id]?.status === 'correct'; }
+const isExtra = (q) => q.track === 'extra';
+const inTrack = (q) => store.track === 'all' || !isExtra(q);
+const trackQs = (s) => s.questions.filter(inTrack);
+const allQs = () => app.sections.flatMap((s) => s.questions);
 
 // ---------------------------------------------------------------- boot
 init();
@@ -249,7 +253,16 @@ function buildFilters() {
   }
 }
 
+function paintTrack() {
+  const all = allQs();
+  const main = all.filter((q) => !isExtra(q)).length;
+  const t = $('#trackToggle');
+  t.innerHTML = `<button data-t="main" class="${store.track !== 'all' ? 'on' : ''}">Main <span>${main}</span></button><button data-t="all" class="${store.track === 'all' ? 'on' : ''}">Main + Extra <span>${all.length}</span></button>`;
+  t.querySelectorAll('button').forEach((b) => (b.onclick = () => { store.track = b.dataset.t; save(); paintTrack(); rerender(); }));
+}
+
 function wireChrome() {
+  paintTrack();
   $('#hideDone').onchange = (e) => { app.filters.hideDone = e.target.checked; rerender(); };
   $('#starOnly').onchange = (e) => { app.filters.starOnly = e.target.checked; rerender(); };
   let st;
@@ -272,14 +285,16 @@ function renderNav(activeId) {
   nav.append(h(`<a class="nav-item ${!activeId ? 'active' : ''}" href="#">Overview</a>`));
   let group = null;
   for (const s of app.sections) {
+    if (!trackQs(s).length) continue;
     if (s.level !== group) { group = s.level; nav.append(h(`<div class="nav-group">${esc(group || '')}</div>`)); }
-    const done = s.questions.filter((q) => isDone(q.id)).length;
-    const total = s.questions.length;
+    const done = trackQs(s).filter((q) => isDone(q.id)).length;
+    const total = trackQs(s).length;
     nav.append(h(`<a class="nav-item ${s.id === activeId ? 'active' : ''} ${done === total ? 'complete' : ''}" href="#s/${s.id}">
       <span>${esc(s.title)}</span><span class="count">${done}/${total}</span></a>`));
   }
-  const all = [...app.byId.keys()];
+  const all = allQs().filter(inTrack).map((q) => q.id);
   const done = all.filter(isDone).length;
+  $('#progressLabel').textContent = store.track === 'all' ? 'Progress (all)' : 'Progress (main set)';
   $('#progressText').textContent = `${done} / ${all.length}`;
   $('#progressFill').style.width = (all.length ? (100 * done) / all.length : 0) + '%';
 }
@@ -287,6 +302,7 @@ function renderNav(activeId) {
 function passesFilters(q) {
   const f = app.filters;
   const type = q.type === 'multi' ? 'mcq' : q.type;
+  if (!inTrack(q)) return false;
   if (f.diff.size && !f.diff.has(q.difficulty)) return false;
   if (f.type.size && !f.type.has(type)) return false;
   if (f.hideDone && isDone(q.id)) return false;
@@ -328,29 +344,55 @@ function rerender() {
 
 // ---------------------------------------------------------------- views
 function renderHome(main) {
-  const total = app.byId.size;
-  const done = [...app.byId.keys()].filter(isDone).length;
+  const tq = allQs().filter(inTrack);
+  const total = tq.length;
+  const done = tq.filter((q) => isDone(q.id)).length;
   const last = app.sections.find((s) => s.id === store.last);
   main.append(h(`<section class="hero">
     <div class="eyebrow">Personal interview prep</div>
     <h1>${esc(app.manifest.title)}</h1>
     <p>${esc(app.manifest.description || '')}</p>
-    <p>${total} questions across ${app.sections.length} sections. Theory and multiple choice to warm up, then real SQL you run against a Shopify-style Postgres dataset right here in the browser. Progress is saved on this device.</p>
+    <p>Start with the <strong>Main set</strong> (${allQs().filter((q) => !isExtra(q)).length} questions): what the interview is most likely to test. The other ${allQs().filter(isExtra).length} are <em>Extra</em> for spare time; switch with the toggle in the sidebar. SQL runs against a Shopify-style Postgres dataset right in your browser, and progress is saved on this device.</p>
     <div class="actions" style="margin-top:18px">
       ${last ? `<a class="btn primary" href="#s/${last.id}">Continue: ${esc(last.title)}</a>` : `<a class="btn primary" href="#s/${app.sections[0].id}">Start with the basics</a>`}
       <a class="btn" href="#s/${(app.sections.find((s) => s.mode === 'mock') || app.sections.at(-1)).id}">Try a timed mock</a>
       <span class="kbd">${done} of ${total} solved</span>
     </div>
   </section>`));
+  const plan = app.manifest.plan;
+  if (plan) {
+    main.append(h(`<div><h2 class="home-h2">${esc(plan.title)}</h2><p class="section-summary">${esc(plan.description || '')}</p></div>`));
+    const pg = h('<div class="plan-grid"></div>');
+    plan.days.forEach((day, i) => {
+      const secs = day.sections.map((id) => app.sections.find((s) => s.id === id)).filter(Boolean);
+      const qsDay = secs.flatMap((s) => s.questions.filter((q) => !isExtra(q)));
+      const d = qsDay.filter((q) => isDone(q.id)).length;
+      const nextSec = secs.find((s) => s.questions.some((q) => !isExtra(q) && !isDone(q.id))) || secs[0];
+      const card = h(`<a class="home-card plan-card" href="#s/${nextSec.id}">
+        <div class="level">Day ${i + 1}</div>
+        <h3>${esc(day.title.replace(/^Day \d+:\s*/, ''))}</h3>
+        <p>${esc(day.note || '')}</p>
+        <p class="plan-secs">${secs.map((s) => esc(s.title.replace(/^\d+\.\s*/, ''))).join(' · ')}</p>
+        <div class="progress-label"><span>${d} / ${qsDay.length} main questions</span><span>${d === qsDay.length ? 'Done ✓' : 'Continue →'}</span></div>
+        <div class="bar"><div class="bar-fill" style="width:${(100 * d) / qsDay.length}%"></div></div>
+      </a>`);
+      pg.append(card);
+    });
+    main.append(pg);
+  }
+  main.append(h(`<h2 class="home-h2">All sections</h2>`));
   const grid = h('<div class="home-grid"></div>');
   for (const s of app.sections) {
-    const d = s.questions.filter((q) => isDone(q.id)).length;
-    const pct = (100 * d) / s.questions.length;
-    grid.append(h(`<a class="home-card" href="#s/${s.id}">
-      <div class="level">${esc(s.level || '')}${s.mode === 'mock' ? ` · ${s.timeLimitMin} min` : ''}</div>
+    const sq = trackQs(s);
+    const extraOnly = !sq.length;
+    const d = (extraOnly ? s.questions : sq).filter((q) => isDone(q.id)).length;
+    const pct = (100 * d) / (extraOnly ? s.questions.length : sq.length);
+    const nMain = s.questions.filter((q) => !isExtra(q)).length, nExtra = s.questions.length - nMain;
+    grid.append(h(`<a class="home-card ${extraOnly ? 'muted' : ''}" href="#s/${s.id}">
+      <div class="level">${esc(s.level || '')}${s.mode === 'mock' ? ` · ${s.timeLimitMin} min` : ''}${extraOnly ? ' · extra only' : ''}</div>
       <h3>${esc(s.title)}</h3>
       <p>${esc(s.summary || '')}</p>
-      <div class="progress-label"><span>${d} / ${s.questions.length}</span></div>
+      <div class="progress-label"><span>${d} / ${extraOnly ? s.questions.length : sq.length}${store.track === 'all' ? '' : ' main'}</span><span>${nMain} main · ${nExtra} extra</span></div>
       <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>
     </a>`));
   }
@@ -364,6 +406,12 @@ function renderSection(main, s) {
     const det = h(`<details class="lesson" ${qs('lesson:' + s.id).closed ? '' : 'open'}><summary>Lesson notes</summary><div class="md">${md(s.lesson)}</div></details>`);
     det.addEventListener('toggle', () => { store.q['lesson:' + s.id] = { closed: !det.open }; save(); });
     main.append(det);
+  }
+  const hiddenExtra = store.track !== 'all' ? s.questions.filter(isExtra).length : 0;
+  if (hiddenExtra) {
+    const note = h(`<div class="track-note">Showing the <strong>${trackQs(s).length} main</strong> questions in this section. ${hiddenExtra} extra hidden. <button class="link-btn">Show extra too</button></div>`);
+    $('button', note).onclick = () => { store.track = 'all'; save(); paintTrack(); rerender(); };
+    main.append(note);
   }
   const qsList = s.questions.filter(passesFilters);
   if (!qsList.length) main.append(h(`<div class="empty">No questions match the current filters.</div>`));
@@ -446,6 +494,7 @@ function renderCard(q) {
       <span class="qid">${esc(q.id)}</span>
       <span class="badge ${esc(q.difficulty)}">${esc(q.difficulty)}</span>
       <span class="badge type">${esc(TYPE_LABELS[q.type] || q.type)}</span>
+      ${isExtra(q) ? '<span class="badge extra">extra</span>' : ''}
       ${(q.tags || []).slice(0, 3).map((t) => `<span class="badge">${esc(t)}</span>`).join('')}
       <button class="star ${store.starred[q.id] ? 'on' : ''}" title="Star for review">${store.starred[q.id] ? '★' : '☆'}</button>
     </div>

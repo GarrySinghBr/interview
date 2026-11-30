@@ -9,6 +9,7 @@
       "id": "e-01",
       "type": "sql",
       "difficulty": "easy",
+      "track": "main",
       "tags": [
         "exploration"
       ],
@@ -23,6 +24,7 @@
       "id": "e-02",
       "type": "sql",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "exploration",
         "grain"
@@ -38,6 +40,7 @@
       "id": "e-03",
       "type": "sql",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "null",
         "exploration"
@@ -53,6 +56,7 @@
       "id": "e-04",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "data-quality"
       ],
@@ -67,6 +71,7 @@
       "id": "e-05",
       "type": "sql",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "duplicates"
       ],
@@ -83,6 +88,7 @@
       "id": "e-06",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "duplicates"
       ],
@@ -97,6 +103,7 @@
       "id": "e-07",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "duplicates",
         "distinct-on"
@@ -114,6 +121,7 @@
       "id": "e-08",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "data-quality"
       ],
@@ -128,6 +136,7 @@
       "id": "e-09",
       "type": "sql",
       "difficulty": "hard",
+      "track": "extra",
       "tags": [
         "reconciliation"
       ],
@@ -142,6 +151,7 @@
       "id": "e-10",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "data-quality"
       ],
@@ -156,6 +166,7 @@
       "id": "e-11",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "duplicates"
       ],
@@ -170,6 +181,7 @@
       "id": "e-12",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "exploration",
         "postgres"
@@ -185,6 +197,7 @@
       "id": "e-13",
       "type": "short",
       "difficulty": "medium",
+      "track": "main",
       "tags": [
         "communication",
         "exploration"

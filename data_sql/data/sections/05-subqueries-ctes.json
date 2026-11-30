@@ -9,6 +9,7 @@
       "id": "q-01",
       "type": "sql",
       "difficulty": "easy",
+      "track": "extra",
       "tags": [
         "scalar-subquery"
       ],
@@ -23,6 +24,7 @@
       "id": "q-02",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "cte"
       ],
@@ -39,6 +41,7 @@
       "id": "q-03",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "having",
         "set-ops"
@@ -56,6 +59,7 @@
       "id": "q-04",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "exists"
       ],
@@ -70,6 +74,7 @@
       "id": "q-05",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "group-by"
       ],
@@ -84,6 +89,7 @@
       "id": "q-06",
       "type": "sql",
       "difficulty": "hard",
+      "track": "main",
       "tags": [
         "cte",
         "metrics"
@@ -102,6 +108,7 @@
       "id": "q-07",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "correlated-subquery"
       ],
@@ -116,6 +123,7 @@
       "id": "q-08",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "cte",
         "communication"
@@ -134,6 +142,7 @@
       "id": "q-09",
       "type": "mcq",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "set-ops"
       ],
@@ -151,6 +160,7 @@
       "id": "q-10",
       "type": "sql",
       "difficulty": "medium",
+      "track": "extra",
       "tags": [
         "set-ops",
         "exploration"
