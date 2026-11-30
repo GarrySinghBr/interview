@@ -33,7 +33,7 @@ the data. "Reload dataset" in the sidebar rebuilds it anyway.
 - Two **timed mock interviews** (35 minutes, 4 building questions each)
 - Progress, notes, saved queries and stars stored in `localStorage`
 - Filters (difficulty, type, hide completed, starred) and search
-- Schema drawer and a free-form SQL scratchpad
+- **Schema diagram** page (tables, PK/FK, join lines, column notes, live row counts), a quick Columns drawer, and a free-form SQL scratchpad
 
 ## Layout
 
@@ -75,6 +75,10 @@ data_sql/
 ```
 
 A plan day counts the **main** questions of the sections it lists.
+
+A dataset can also define `"diagram": {"tables": [...]}` for the Schema page. Each table has `name`, `x`, `y`
+(SVG position; boxes are 240 wide), optional `grain` and `view: true`, and `columns` of
+`{name, type, key: "pk"|"fk", ref: "table.column", note}`. Join lines are drawn from every column with a `ref`.
 
 Every dataset script is executed once and cached in the browser. **Bump a dataset's `version`
 whenever you edit its SQL file** so browsers rebuild it. Dataset scripts should be re-runnable

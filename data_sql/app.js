@@ -150,7 +150,9 @@ async function loadSchema() {
   for (const [t, col, type, ttype] of r.rows) (tables[t] ||= { ttype, cols: [] }).cols.push([col, type]);
   const cr = await runSql(Object.keys(tables).map((t) => `SELECT '${t}', COUNT(*) FROM ${t}`).join(' UNION ALL '));
   (cr.rows || []).forEach(([t, n]) => (counts[t] = n));
-  $('#schemaBody').innerHTML = Object.entries(tables).map(([t, info]) => `
+  app.rowCounts = counts;
+  document.querySelectorAll('[data-rowcount]').forEach((el) => { const n = counts[el.dataset.rowcount]; if (n != null) el.textContent = Number(n).toLocaleString() + ' rows'; });
+  $('#schemaBody').innerHTML = `<p><a href="#schema">Open the schema diagram →</a></p>` + Object.entries(tables).map(([t, info]) => `
     <div class="schema-table">
       <h4>${esc(t)}<span>${info.ttype === 'VIEW' ? 'view · ' : ''}${counts[t] != null ? Number(counts[t]).toLocaleString() + ' rows' : ''}</span></h4>
       ${info.cols.map(([c, ty]) => `<div class="schema-col"><span>${esc(c)}</span><span>${esc(ty)}</span></div>`).join('')}
@@ -268,7 +270,8 @@ function wireChrome() {
   let st;
   $('#search').oninput = (e) => { clearTimeout(st); st = setTimeout(() => { app.filters.search = e.target.value.trim().toLowerCase(); rerender(); }, 150); };
   $('#menuBtn').onclick = () => $('#sidebar').classList.toggle('open');
-  $('#schemaBtn').onclick = () => { $('#schemaDrawer').hidden = !$('#schemaDrawer').hidden; };
+  $('#schemaBtn').onclick = () => { location.hash = '#schema'; };
+  $('#schemaPeekBtn').onclick = () => { $('#schemaDrawer').hidden = !$('#schemaDrawer').hidden; };
   $('#scratchBtn').onclick = () => { location.hash = '#scratch'; };
   document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => ($('#' + b.dataset.close).hidden = true)));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#schemaDrawer').hidden = true; });
@@ -322,7 +325,9 @@ function route() {
   const main = $('#main');
   main.innerHTML = '';
   if (app.filters.search) { renderSearch(main); renderNav(null); return; }
+  main.classList.toggle('wide', hash === 'schema');
   if (hash === 'scratch') { renderScratch(main); renderNav(null); return; }
+  if (hash === 'schema') { renderSchemaPage(main); renderNav(null); return; }
   const m = hash.match(/^s\/([^/]+)(?:\/(.+))?$/);
   const section = m && app.sections.find((s) => s.id === m[1]);
   if (section) {
@@ -646,4 +651,89 @@ function renderSqlQ(card, q) {
     solBox.querySelector('[data-load]').onclick = () => { ed.value = q.solution; state.sql = q.solution; save(); ed.dispatchEvent(new Event('input')); };
   }
   sol.onclick = () => showSolution(true);
+}
+
+// ---------------------------------------------------------------- schema diagram
+function renderSchemaPage(main) {
+  const [key, ds] = Object.entries(app.manifest.datasets)[0];
+  const dg = ds.diagram;
+  main.append(h(`<div><div class="eyebrow">Dataset</div><h1 class="section-title">Schema: ${esc(ds.name)}</h1>
+    <p class="section-summary">${esc(ds.description || '')}</p></div>`));
+  if (!dg) { main.append(h(`<div class="empty">No diagram defined for this dataset.</div>`)); return; }
+  main.append(h(`<div class="schema-legend"><span><b class="k pk">PK</b> primary key</span><span><b class="k fk">FK</b> foreign key</span>
+    <span><svg width="34" height="10"><line x1="2" y1="5" x2="26" y2="5" class="edge-line"/><circle cx="3" cy="5" r="2.5" class="edge-dot"/><path d="M26,1 L32,5 L26,9 z" class="edge-head"/></svg> FK → the key it references</span>
+    <span>Hover a table to highlight its joins. Hover a column for notes.</span></div>`));
+  main.append(h(`<div class="diagram-wrap">${diagramSvg(dg)}</div>`));
+  const svg = $('.diagram-wrap svg', main);
+  svg.querySelectorAll('g.tbl').forEach((g) => {
+    const t = g.dataset.t;
+    g.addEventListener('mouseenter', () => svg.querySelectorAll(`.edge[data-a="${t}"], .edge[data-b="${t}"]`).forEach((e) => e.classList.add('hl')));
+    g.addEventListener('mouseleave', () => svg.querySelectorAll('.edge.hl').forEach((e) => e.classList.remove('hl')));
+    g.addEventListener('click', () => document.getElementById('tbl-' + t)?.scrollIntoView({ behavior: 'smooth' }));
+  });
+  main.append(h(`<h2 class="home-h2">Tables</h2>`));
+  const grid = h('<div class="tbl-grid"></div>');
+  for (const t of dg.tables) {
+    const n = app.rowCounts?.[t.name];
+    grid.append(h(`<div class="card tbl-card" id="tbl-${esc(t.name)}">
+      <div class="tbl-head"><code>${esc(t.name)}</code>${t.view ? '<span class="badge">view</span>' : ''}<span class="kbd" data-rowcount="${esc(t.name)}">${n != null ? Number(n).toLocaleString() + ' rows' : ''}</span></div>
+      <p class="tbl-grain">${esc(t.grain || '')}</p>
+      <table class="tbl-cols">${t.columns.map((c) => `<tr><td><code>${esc(c.name)}</code>${c.key ? ` <b class="k ${c.key}">${c.key.toUpperCase()}</b>` : ''}</td>
+        <td class="ty">${esc(c.type)}</td><td class="nt">${c.ref ? `→ <code>${esc(c.ref)}</code> ` : ''}${esc(c.note || '')}</td></tr>`).join('')}</table>
+    </div>`));
+  }
+  main.append(grid);
+  main.append(h(`<p class="kbd" style="margin-top:20px">In CoderPad you'll usually get the table list in a side panel. Practise reading it: say each table's grain and how it joins before writing SQL.</p>`));
+}
+
+function diagramSvg(dg) {
+  const W = 240, HEAD = 36, ROW = 24;
+  const T = Object.fromEntries(dg.tables.map((t) => [t.name, t]));
+  const height = (t) => HEAD + t.columns.length * ROW;
+  const maxX = Math.max(...dg.tables.map((t) => t.x + W)) + 20;
+  const maxY = Math.max(...dg.tables.map((t) => t.y + height(t))) + 20;
+  const colY = (t, name) => t.y + HEAD + Math.max(0, t.columns.findIndex((c) => c.name === name)) * ROW + ROW / 2;
+  let edges = '', channel = 0;
+  for (const t of dg.tables) {
+    for (const c of t.columns) {
+      if (!c.ref) continue;
+      const [rt, rc] = c.ref.split('.');
+      const d = T[rt]; if (!d) continue;
+      const sy = colY(t, c.name), dy = colY(d, rc);
+      const gap = Math.round((d.x - t.x) / (W + 50));
+      let path, ex, ey = dy, dir;
+      if (gap === 0) { // same column: loop out on the left
+        const lx = t.x - 14;
+        path = `M${t.x},${sy} C${lx - 10},${sy} ${lx - 10},${dy} ${d.x - 7},${dy}`; ex = d.x; dir = 1;
+      } else if (Math.abs(gap) === 1) { // neighbours: smooth curve between facing edges
+        const x1 = gap > 0 ? t.x + W : t.x, x2 = gap > 0 ? d.x : d.x + W, mid = (x1 + x2) / 2;
+        dir = gap > 0 ? 1 : -1;
+        path = `M${x1},${sy} C${mid},${sy} ${mid},${dy} ${x2 - 7 * dir},${dy}`; ex = x2;
+      } else { // far apart: route through the channel above the tables
+        const cy = 10 + (channel++ % 4) * 6;
+        const x1 = gap > 0 ? t.x + W : t.x, x2 = gap > 0 ? d.x : d.x + W;
+        dir = gap > 0 ? 1 : -1;
+        const ox = x1 + 12 * dir, ix = x2 - 14 * dir;
+        path = `M${x1},${sy} L${ox},${sy} L${ox},${cy} L${ix},${cy} L${ix},${dy} L${x2 - 7 * dir},${dy}`; ex = x2;
+      }
+      const head = dir > 0 ? `M${ex - 7},${ey - 4} L${ex},${ey} L${ex - 7},${ey + 4} z` : `M${ex + 7},${ey - 4} L${ex},${ey} L${ex + 7},${ey + 4} z`;
+      const sx = path.match(/^M([\d.-]+),/)[1];
+      edges += `<g class="edge" data-a="${esc(t.name)}" data-b="${esc(rt)}"><title>${esc(t.name)}.${esc(c.name)} → ${esc(c.ref)}</title>
+        <path d="${path}" class="edge-line"/><circle cx="${sx}" cy="${sy}" r="3" class="edge-dot"/><path d="${head}" class="edge-head"/></g>`;
+    }
+  }
+  const boxes = dg.tables.map((t) => `
+    <g class="tbl ${t.view ? 'view' : ''}" data-t="${esc(t.name)}" transform="translate(${t.x},${t.y})">
+      <title>${esc(t.name)}: ${esc(t.grain || '')}</title>
+      <rect class="tbl-box" width="${W}" height="${height(t)}" rx="8"/>
+      <path class="tbl-headbg" d="M0,8 a8,8 0 0 1 8,-8 h${W - 16} a8,8 0 0 1 8,8 v${HEAD - 8} h-${W} z"/>
+      <text class="tbl-name" x="14" y="23">${esc(t.name)}${t.view ? ' (view)' : ''}</text>
+      ${t.columns.map((c, i) => `<g class="col" transform="translate(0,${HEAD + i * ROW})"><title>${esc(c.name)} ${esc(c.type)}${c.ref ? ' → ' + esc(c.ref) : ''}${c.note ? '\n' + esc(c.note) : ''}</title>
+        ${i ? `<line x1="10" x2="${W - 10}" y1="0" y2="0" class="col-sep"/>` : ''}
+        <rect width="${W}" height="${ROW}" fill="transparent"/>
+        ${c.key ? `<text class="col-key ${c.key}" x="12" y="16">${c.key.toUpperCase()}</text>` : ''}
+        <text class="col-name ${c.note ? 'has-note' : ''}" x="38" y="16">${esc(c.name)}</text>
+        <text class="col-type" x="${W - 12}" y="16" text-anchor="end">${esc(c.type)}</text></g>`).join('')}
+    </g>`).join('');
+  return `<svg viewBox="0 0 ${maxX} ${maxY}" class="diagram" role="img" aria-label="Schema diagram">${edges}${boxes}</svg>`;
 }

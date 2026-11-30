@@ -16,6 +16,7 @@
     <div class="topbar-right">
       <span class="db-status" id="dbStatus"><span class="dot"></span><span class="label">Loading database…</span></span>
       <button class="btn ghost" id="schemaBtn">Schema</button>
+      <button class="btn ghost" id="schemaPeekBtn" title="Quick column list while you code">Columns</button>
       <button class="btn ghost" id="scratchBtn">Scratchpad</button>
     </div>
   </header>
@@ -47,7 +48,7 @@
   </div>
 
   <div class="drawer" id="schemaDrawer" hidden>
-    <div class="drawer-head"><h3>Schema</h3><button class="icon-btn" data-close="schemaDrawer" aria-label="Close">✕</button></div>
+    <div class="drawer-head"><h3>Columns</h3><button class="icon-btn" data-close="schemaDrawer" aria-label="Close">✕</button></div>
     <div class="drawer-body" id="schemaBody">Database is still loading…</div>
   </div>
 

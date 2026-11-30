@@ -7,7 +7,294 @@
       "name": "Practice store (Shopify-style)",
       "file": "datasets/practice_store.sql",
       "version": 1,
-      "description": "Synthetic shops, customers, products, orders, line items, refunds and funnel events (Jan 2025 - Oct 2026), with deliberate data-quality issues. Includes the clean_orders view."
+      "description": "Synthetic shops, customers, products, orders, line items, refunds and funnel events (Jan 2025 - Oct 2026), with deliberate data-quality issues. Includes the clean_orders view.",
+      "diagram": {
+        "tables": [
+          {
+            "name": "customers",
+            "x": 600,
+            "y": 40,
+            "grain": "one row per customer account",
+            "columns": [
+              {
+                "name": "id",
+                "type": "int",
+                "key": "pk"
+              },
+              {
+                "name": "shop_id",
+                "type": "int",
+                "key": "fk",
+                "ref": "shops.id"
+              },
+              {
+                "name": "email",
+                "type": "text",
+                "note": "~3% NULL; some emails shared by two accounts"
+              },
+              {
+                "name": "country",
+                "type": "text",
+                "note": "can be NULL"
+              },
+              {
+                "name": "accepts_marketing",
+                "type": "boolean"
+              },
+              {
+                "name": "created_at",
+                "type": "timestamp"
+              }
+            ]
+          },
+          {
+            "name": "shops",
+            "x": 310,
+            "y": 40,
+            "grain": "one row per merchant",
+            "columns": [
+              {
+                "name": "id",
+                "type": "int",
+                "key": "pk"
+              },
+              {
+                "name": "name",
+                "type": "text"
+              },
+              {
+                "name": "plan",
+                "type": "text",
+                "note": "basic / shopify / advanced / plus"
+              },
+              {
+                "name": "country",
+                "type": "text",
+                "note": "inconsistent casing: CA, Ca, us..."
+              },
+              {
+                "name": "currency",
+                "type": "text"
+              },
+              {
+                "name": "created_at",
+                "type": "timestamp"
+              }
+            ]
+          },
+          {
+            "name": "products",
+            "x": 20,
+            "y": 40,
+            "grain": "one row per product",
+            "columns": [
+              {
+                "name": "id",
+                "type": "int",
+                "key": "pk"
+              },
+              {
+                "name": "shop_id",
+                "type": "int",
+                "key": "fk",
+                "ref": "shops.id"
+              },
+              {
+                "name": "title",
+                "type": "text"
+              },
+              {
+                "name": "product_type",
+                "type": "text",
+                "note": "can be NULL"
+              },
+              {
+                "name": "price",
+                "type": "numeric(10,2)",
+                "note": "products 7 and 88 priced 0"
+              },
+              {
+                "name": "created_at",
+                "type": "timestamp"
+              }
+            ]
+          },
+          {
+            "name": "events",
+            "x": 890,
+            "y": 40,
+            "grain": "one row per storefront event (Sep-Oct 2026)",
+            "columns": [
+              {
+                "name": "id",
+                "type": "bigint",
+                "key": "pk"
+              },
+              {
+                "name": "shop_id",
+                "type": "int",
+                "key": "fk",
+                "ref": "shops.id"
+              },
+              {
+                "name": "session_id",
+                "type": "text",
+                "note": "group by this for funnels"
+              },
+              {
+                "name": "customer_id",
+                "type": "int",
+                "key": "fk",
+                "ref": "customers.id",
+                "note": "NULL for anonymous sessions"
+              },
+              {
+                "name": "event_type",
+                "type": "text",
+                "note": "page_view / add_to_cart / checkout_started / checkout_completed"
+              },
+              {
+                "name": "occurred_at",
+                "type": "timestamp",
+                "note": "some duplicate page_views"
+              }
+            ]
+          },
+          {
+            "name": "refunds",
+            "x": 600,
+            "y": 290,
+            "grain": "one row per refund (an order can have several)",
+            "columns": [
+              {
+                "name": "id",
+                "type": "int",
+                "key": "pk"
+              },
+              {
+                "name": "order_id",
+                "type": "int",
+                "key": "fk",
+                "ref": "orders.id"
+              },
+              {
+                "name": "amount",
+                "type": "numeric(10,2)"
+              },
+              {
+                "name": "created_at",
+                "type": "timestamp",
+                "note": "after the order date"
+              }
+            ]
+          },
+          {
+            "name": "orders",
+            "x": 310,
+            "y": 290,
+            "grain": "one row per order (UTC timestamps)",
+            "columns": [
+              {
+                "name": "id",
+                "type": "int",
+                "key": "pk",
+                "note": "ids > 100000 are duplicate webhook copies"
+              },
+              {
+                "name": "shop_id",
+                "type": "int",
+                "key": "fk",
+                "ref": "shops.id"
+              },
+              {
+                "name": "customer_id",
+                "type": "int",
+                "key": "fk",
+                "ref": "customers.id",
+                "note": "NULL = guest checkout"
+              },
+              {
+                "name": "created_at",
+                "type": "timestamp",
+                "note": "UTC; Jan 2025 - Oct 2026"
+              },
+              {
+                "name": "status",
+                "type": "text",
+                "note": "paid / refunded / partially_refunded / cancelled / pending"
+              },
+              {
+                "name": "channel",
+                "type": "text",
+                "note": "online_store / pos / shop_app / instagram"
+              },
+              {
+                "name": "discount_code",
+                "type": "text",
+                "note": "NULL = none; 'vip20' is lowercase"
+              },
+              {
+                "name": "total_price",
+                "type": "numeric(10,2)",
+                "note": "shop currency, after discounts"
+              },
+              {
+                "name": "is_test",
+                "type": "boolean",
+                "note": "~1% test orders"
+              }
+            ]
+          },
+          {
+            "name": "order_line_items",
+            "x": 20,
+            "y": 290,
+            "grain": "one row per product line in an order",
+            "columns": [
+              {
+                "name": "id",
+                "type": "int",
+                "key": "pk"
+              },
+              {
+                "name": "order_id",
+                "type": "int",
+                "key": "fk",
+                "ref": "orders.id"
+              },
+              {
+                "name": "product_id",
+                "type": "int",
+                "key": "fk",
+                "ref": "products.id",
+                "note": "999 = deleted product (orphan)"
+              },
+              {
+                "name": "quantity",
+                "type": "int",
+                "note": "a few -1 (returns)"
+              },
+              {
+                "name": "unit_price",
+                "type": "numeric(10,2)"
+              }
+            ]
+          },
+          {
+            "name": "clean_orders",
+            "x": 890,
+            "y": 290,
+            "view": true,
+            "grain": "view: orders minus test, cancelled, pending and duplicates",
+            "columns": [
+              {
+                "name": "(same columns as orders)",
+                "type": ""
+              }
+            ]
+          }
+        ]
+      }
     }
   },
   "sections": [
