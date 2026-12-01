@@ -263,7 +263,26 @@ function paintTrack() {
   t.querySelectorAll('button').forEach((b) => (b.onclick = () => { store.track = b.dataset.t; save(); paintTrack(); rerender(); }));
 }
 
+function wireTheme() {
+  const btn = $('#themeBtn');
+  const paint = () => { const dark = document.documentElement.dataset.theme === 'dark'; btn.textContent = dark ? '☀' : '☾'; btn.title = dark ? 'Switch to light mode' : 'Switch to dark mode'; };
+  btn.onclick = () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem('sqlprep:theme', next);
+    paint();
+  };
+  // Follow the system setting until the user picks a theme explicitly.
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+    if (localStorage.getItem('sqlprep:theme')) return;
+    document.documentElement.dataset.theme = e.matches ? 'dark' : 'light';
+    paint();
+  });
+  paint();
+}
+
 function wireChrome() {
+  wireTheme();
   paintTrack();
   $('#hideDone').onchange = (e) => { app.filters.hideDone = e.target.checked; rerender(); };
   $('#starOnly').onchange = (e) => { app.filters.starOnly = e.target.checked; rerender(); };
