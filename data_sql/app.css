@@ -207,7 +207,11 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 500; letter-spacing: -0.01e
 .badge.medium { background: var(--medium-bg); color: var(--medium-fg); }
 .badge.hard { background: var(--accent-soft); color: var(--hard-fg); }
 .badge.type { background: transparent; border: 1px solid var(--border); }
-.star { margin-left: auto; background: none; border: none; cursor: pointer; font-size: 17px; color: var(--faint); }
+.q-reset { margin-left: auto; background: none; border: none; cursor: pointer; font: 12px var(--sans); color: var(--faint); padding: 2px 6px; border-radius: 6px; opacity: 0; transition: opacity .15s; }
+.card:hover .q-reset, .q-reset:focus { opacity: 1; }
+.q-reset:hover { color: var(--accent); background: var(--surface-2); }
+@media (hover: none) { .q-reset { opacity: 1; } }
+.star { background: none; border: none; cursor: pointer; font-size: 17px; color: var(--faint); }
 .star.on { color: var(--accent); }
 .prompt { font-size: 15.5px; margin-bottom: 14px; }
 
@@ -379,3 +383,5 @@ table.tbl-cols td.ty { color: var(--faint); font: 12px var(--mono); white-space:
 table.tbl-cols td.nt { color: var(--muted); font-size: 12.5px; }
 
 .theme-btn { font-size: 17px; width: 34px; height: 34px; }
+
+.section-top { display: flex; align-items: baseline; justify-content: space-between; }

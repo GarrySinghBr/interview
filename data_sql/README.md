@@ -32,7 +32,7 @@ the data. "Reload dataset" in the sidebar rebuilds it anyway.
 - Lesson notes at the top of each section
 - Two **timed mock interviews** (35 minutes, 4 building questions each)
 - Light and dark themes (follows your system setting; toggle with the ☾/☀ button)
-- Progress, notes, saved queries and stars stored in `localStorage`
+- Progress, notes, saved queries and stars stored in `localStorage`; reset per question (↺ on the card), per section, or everything
 - Filters (difficulty, type, hide completed, starred) and search
 - **Schema diagram** page (tables, PK/FK, join lines, column notes, live row counts), a quick Columns drawer, and a free-form SQL scratchpad
 

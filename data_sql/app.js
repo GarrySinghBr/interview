@@ -424,7 +424,16 @@ function renderHome(main) {
 }
 
 function renderSection(main, s) {
-  main.append(h(`<div><div class="eyebrow">${esc(s.level || '')}</div><h1 class="section-title">${esc(s.title)}</h1><p class="section-summary">${esc(s.summary || '')}</p></div>`));
+  const head = h(`<div><div class="section-top"><div class="eyebrow">${esc(s.level || '')}</div>
+    <button class="link-btn" title="Clear answers and progress for every question in this section">↺ Reset section</button></div>
+    <h1 class="section-title">${esc(s.title)}</h1><p class="section-summary">${esc(s.summary || '')}</p></div>`);
+  $('.section-top button', head).onclick = () => {
+    if (!confirm(`Reset “${s.title}”? This clears your answers and progress for its ${s.questions.length} questions${s.mode === 'mock' ? ' and the timer' : ''}. Stars are kept.`)) return;
+    s.questions.forEach((q) => delete store.q[q.id]);
+    delete store.timers[s.id];
+    save(); rerender();
+  };
+  main.append(head);
   if (s.mode === 'mock') main.append(renderTimer(s));
   if (s.lesson) {
     const det = h(`<details class="lesson" ${qs('lesson:' + s.id).closed ? '' : 'open'}><summary>Lesson notes</summary><div class="md">${md(s.lesson)}</div></details>`);
@@ -520,10 +529,18 @@ function renderCard(q) {
       <span class="badge type">${esc(TYPE_LABELS[q.type] || q.type)}</span>
       ${isExtra(q) ? '<span class="badge extra">extra</span>' : ''}
       ${(q.tags || []).slice(0, 3).map((t) => `<span class="badge">${esc(t)}</span>`).join('')}
+      <button class="q-reset" title="Clear your answer and progress for this question">↺ Reset</button>
       <button class="star ${store.starred[q.id] ? 'on' : ''}" title="Star for review">${store.starred[q.id] ? '★' : '☆'}</button>
     </div>
     <div class="prompt md">${md(q.prompt)}</div>
   </article>`);
+  $('.q-reset', card).onclick = () => {
+    delete store.q[q.id]; save();
+    const fresh = renderCard(q);
+    card.replaceWith(fresh);
+    const m = decodeURIComponent(location.hash.slice(1)).match(/^s\/([^/]+)/);
+    renderNav(m ? m[1] : null);
+  };
   const star = $('.star', card);
   star.onclick = () => {
     store.starred[q.id] = !store.starred[q.id]; if (!store.starred[q.id]) delete store.starred[q.id]; save();
