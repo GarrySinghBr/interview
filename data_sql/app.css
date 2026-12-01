@@ -389,20 +389,20 @@ table.tbl-cols td.nt { color: var(--muted); font-size: 12.5px; }
 /* ---------- schema side panel ---------- */
 .schema-panel { display: none; }
 @media (min-width: 1200px) {
-  .layout.panel-view.panel-on { grid-template-columns: 290px minmax(0, 1fr) 340px; }
+  .layout.panel-view.panel-on { grid-template-columns: 290px minmax(520px, 820px) minmax(340px, 1fr); }
   .layout.panel-view.panel-on .schema-panel {
     display: block; position: sticky; top: 56px; height: calc(100vh - 56px); overflow-y: auto;
     border-left: 1px solid var(--border); padding: 18px 18px 40px; font-size: 13px;
   }
-  .layout.panel-view.panel-on .main { padding-left: 40px; padding-right: 32px; }
+  .layout.panel-view.panel-on .main { padding-left: 36px; padding-right: 28px; max-width: none; }
 }
 #schemaPeekBtn.active { color: var(--accent); }
 .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .panel-head h3 { margin: 0; font-size: 18px; }
 .panel-head .btn { padding: 4px 8px; font-size: 12.5px; }
-.panel-thumb { display: block; width: 100%; padding: 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); cursor: zoom-in; }
-.panel-thumb:hover { border-color: var(--accent); }
-.panel-thumb svg.diagram { min-width: 0; pointer-events: none; }
+.panel-diagram { padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.panel-diagram svg.diagram { min-width: 0; }
+.panel-tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); column-gap: 22px; align-items: start; }
 .panel-tip { color: var(--faint); font-size: 12px; margin: 8px 0 12px; }
 .panel-tbl { border-top: 1px solid var(--border); padding: 6px 0; }
 .panel-tbl summary { cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 3px 0; list-style: none; }

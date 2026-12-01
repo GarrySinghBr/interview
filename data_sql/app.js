@@ -826,8 +826,9 @@ function renderPanel() {
   panel.innerHTML = `
     <div class="panel-head"><h3>Schema</h3>
       <div><button class="btn ghost" data-act="diagram" title="Open the full diagram">⤢ Diagram</button><button class="icon-btn" data-act="hide" title="Hide panel">✕</button></div></div>
-    <button class="panel-thumb" title="Open the full diagram">${diagramSvg(dg)}</button>
-    <p class="panel-tip">Click a table or column name to insert it into the editor you last used.</p>
+    <div class="panel-diagram">${diagramSvg(dg)}</div>
+    <p class="panel-tip">Hover a table to see its joins. Click a table or column name to insert it into the editor you last used.</p>
+    <div class="panel-tables">
     ${dg.tables.map((t) => `
       <details class="panel-tbl" ${['orders', 'customers', 'shops'].includes(t.name) ? 'open' : ''}>
         <summary><code class="ins" data-ins="${esc(t.view ? t.name : t.name)}">${esc(t.name)}</code>${t.view ? ' <span class="badge">view</span>' : ''}<span class="n" data-rowcount-short="${esc(t.name)}">${app.rowCounts?.[t.name] != null ? Number(app.rowCounts[t.name]).toLocaleString() : ''}</span></summary>
@@ -836,9 +837,10 @@ function renderPanel() {
           <span class="ins ${c.name.startsWith('(') ? 'noins' : ''}" data-ins="${esc(c.name)}">${esc(c.name)}</span>${c.key ? `<b class="k ${c.key}">${c.key.toUpperCase()}</b>` : ''}
           <span class="ty">${c.ref ? '→ ' + esc(c.ref) : esc(c.type)}</span></div>
           ${c.note ? `<div class="panel-note">${esc(c.note)}</div>` : ''}`).join('')}
-      </details>`).join('')}`;
+      </details>`).join('')}
+    </div>`;
   panel.querySelector('[data-act=diagram]').onclick = openDiagram;
-  panel.querySelector('.panel-thumb').onclick = openDiagram;
+  wireDiagram(panel.querySelector('.panel-diagram svg'), (t) => insertIntoEditor(t));
   panel.querySelector('[data-act=hide]').onclick = () => { store.panel = false; save(); applyPanel(); };
   panel.querySelectorAll('.ins:not(.noins)').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); insertIntoEditor(el.dataset.ins); }));
 }
