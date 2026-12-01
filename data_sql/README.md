@@ -34,7 +34,8 @@ the data. "Reload dataset" in the sidebar rebuilds it anyway.
 - Light and dark themes (follows your system setting; toggle with the ☾/☀ button)
 - Progress, notes, saved queries and stars stored in `localStorage`; reset per question (↺ on the card), per section, or everything
 - Filters (difficulty, type, hide completed, starred) and search
-- **Schema diagram** page (tables, PK/FK, join lines, column notes, live row counts), a quick Columns drawer, and a free-form SQL scratchpad
+- **Schema side panel** next to the questions (on screens 1200px+): mini diagram, tables with columns, keys, notes and row counts; click a name to insert it into the editor. Toggle with **Columns**.
+- **Diagram** pop-up (and a full `#schema` page) with PK/FK join lines, plus a free-form SQL scratchpad
 
 ## Layout
 

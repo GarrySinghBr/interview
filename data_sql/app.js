@@ -151,6 +151,7 @@ async function loadSchema() {
   const cr = await runSql(Object.keys(tables).map((t) => `SELECT '${t}', COUNT(*) FROM ${t}`).join(' UNION ALL '));
   (cr.rows || []).forEach(([t, n]) => (counts[t] = n));
   app.rowCounts = counts;
+  document.querySelectorAll('[data-rowcount-short]').forEach((el) => { const n = counts[el.dataset.rowcountShort]; if (n != null) el.textContent = Number(n).toLocaleString(); });
   document.querySelectorAll('[data-rowcount]').forEach((el) => { const n = counts[el.dataset.rowcount]; if (n != null) el.textContent = Number(n).toLocaleString() + ' rows'; });
   $('#schemaBody').innerHTML = `<p><a href="#schema">Open the schema diagram →</a></p>` + Object.entries(tables).map(([t, info]) => `
     <div class="schema-table">
@@ -289,11 +290,21 @@ function wireChrome() {
   let st;
   $('#search').oninput = (e) => { clearTimeout(st); st = setTimeout(() => { app.filters.search = e.target.value.trim().toLowerCase(); rerender(); }, 150); };
   $('#menuBtn').onclick = () => $('#sidebar').classList.toggle('open');
-  $('#schemaBtn').onclick = () => { location.hash = '#schema'; };
-  $('#schemaPeekBtn').onclick = () => { $('#schemaDrawer').hidden = !$('#schemaDrawer').hidden; };
+  $('#schemaBtn').onclick = openDiagram;
+  $('#schemaPeekBtn').onclick = () => {
+    if (matchMedia('(min-width: 1200px)').matches && $('.layout').classList.contains('panel-view')) {
+      store.panel = store.panel === false; save(); applyPanel();
+    } else {
+      $('#schemaDrawer').hidden = !$('#schemaDrawer').hidden;
+    }
+  };
+  $('#overlayPageLink').onclick = () => { $('#diagramOverlay').hidden = true; };
+  $('#diagramOverlay').addEventListener('click', (e) => { if (e.target.id === 'diagramOverlay') e.target.hidden = true; });
+  document.addEventListener('focusin', (e) => { if (e.target.matches?.('textarea.editor')) app.lastEditor = e.target; });
+  renderPanel();
   $('#scratchBtn').onclick = () => { location.hash = '#scratch'; };
   document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => ($('#' + b.dataset.close).hidden = true)));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#schemaDrawer').hidden = true; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('#schemaDrawer').hidden = true; $('#diagramOverlay').hidden = true; } });
   $('#resetProgress').onclick = () => {
     if (!confirm('Clear all saved answers, progress and stars in this browser?')) return;
     store.q = {}; store.starred = {}; store.timers = {}; save(); rerender();
@@ -343,8 +354,10 @@ function route() {
   const hash = decodeURIComponent(location.hash.slice(1));
   const main = $('#main');
   main.innerHTML = '';
-  if (app.filters.search) { renderSearch(main); renderNav(null); return; }
+  if (app.filters.search) { $('.layout').classList.add('panel-view'); applyPanel(); renderSearch(main); renderNav(null); return; }
   main.classList.toggle('wide', hash === 'schema');
+  $('.layout').classList.toggle('panel-view', hash !== 'schema' && (hash === 'scratch' || !!app.filters.search || /^s\//.test(hash)));
+  applyPanel();
   if (hash === 'scratch') { renderScratch(main); renderNav(null); return; }
   if (hash === 'schema') { renderSchemaPage(main); renderNav(null); return; }
   const m = hash.match(/^s\/([^/]+)(?:\/(.+))?$/);
@@ -700,13 +713,7 @@ function renderSchemaPage(main) {
     <span><svg width="34" height="10"><line x1="2" y1="5" x2="26" y2="5" class="edge-line"/><circle cx="3" cy="5" r="2.5" class="edge-dot"/><path d="M26,1 L32,5 L26,9 z" class="edge-head"/></svg> FK → the key it references</span>
     <span>Hover a table to highlight its joins. Hover a column for notes.</span></div>`));
   main.append(h(`<div class="diagram-wrap">${diagramSvg(dg)}</div>`));
-  const svg = $('.diagram-wrap svg', main);
-  svg.querySelectorAll('g.tbl').forEach((g) => {
-    const t = g.dataset.t;
-    g.addEventListener('mouseenter', () => svg.querySelectorAll(`.edge[data-a="${t}"], .edge[data-b="${t}"]`).forEach((e) => e.classList.add('hl')));
-    g.addEventListener('mouseleave', () => svg.querySelectorAll('.edge.hl').forEach((e) => e.classList.remove('hl')));
-    g.addEventListener('click', () => document.getElementById('tbl-' + t)?.scrollIntoView({ behavior: 'smooth' }));
-  });
+  wireDiagram($('.diagram-wrap svg', main), (t) => document.getElementById('tbl-' + t)?.scrollIntoView({ behavior: 'smooth' }));
   main.append(h(`<h2 class="home-h2">Tables</h2>`));
   const grid = h('<div class="tbl-grid"></div>');
   for (const t of dg.tables) {
@@ -772,4 +779,66 @@ function diagramSvg(dg) {
         <text class="col-type" x="${W - 12}" y="16" text-anchor="end">${esc(c.type)}</text></g>`).join('')}
     </g>`).join('');
   return `<svg viewBox="0 0 ${maxX} ${maxY}" class="diagram" role="img" aria-label="Schema diagram">${edges}${boxes}</svg>`;
+}
+
+function wireDiagram(svg, onClick) {
+  svg.querySelectorAll('g.tbl').forEach((g) => {
+    const t = g.dataset.t;
+    g.addEventListener('mouseenter', () => svg.querySelectorAll(`.edge[data-a="${t}"], .edge[data-b="${t}"]`).forEach((e) => e.classList.add('hl')));
+    g.addEventListener('mouseleave', () => svg.querySelectorAll('.edge.hl').forEach((e) => e.classList.remove('hl')));
+    if (onClick) g.addEventListener('click', () => onClick(t));
+  });
+}
+
+function datasetDiagram() { return Object.values(app.manifest.datasets).find((d) => d.diagram)?.diagram; }
+
+function openDiagram() {
+  const dg = datasetDiagram();
+  const body = $('#overlayBody');
+  body.innerHTML = dg ? diagramSvg(dg) : 'No diagram defined.';
+  if (dg) wireDiagram($('svg', body));
+  $('#diagramOverlay').hidden = false;
+}
+
+// ---------------------------------------------------------------- schema side panel (next to questions)
+function applyPanel() {
+  const on = store.panel !== false;
+  $('.layout').classList.toggle('panel-on', on);
+  $('#schemaPeekBtn').classList.toggle('active', on && $('.layout').classList.contains('panel-view'));
+}
+
+function insertIntoEditor(text) {
+  const ed = app.lastEditor && document.body.contains(app.lastEditor) ? app.lastEditor : document.querySelector('textarea.editor');
+  if (!ed) return;
+  const a = ed.selectionStart ?? ed.value.length, b = ed.selectionEnd ?? a;
+  const before = ed.value.slice(0, a);
+  const pad = before && !/[\s(,.]$/.test(before) ? ' ' : '';
+  ed.value = before + pad + text + ed.value.slice(b);
+  ed.focus();
+  ed.selectionStart = ed.selectionEnd = a + pad.length + text.length;
+  ed.dispatchEvent(new Event('input'));
+}
+
+function renderPanel() {
+  const panel = $('#schemaPanel');
+  const dg = datasetDiagram();
+  if (!dg) { panel.innerHTML = ''; return; }
+  panel.innerHTML = `
+    <div class="panel-head"><h3>Schema</h3>
+      <div><button class="btn ghost" data-act="diagram" title="Open the full diagram">⤢ Diagram</button><button class="icon-btn" data-act="hide" title="Hide panel">✕</button></div></div>
+    <button class="panel-thumb" title="Open the full diagram">${diagramSvg(dg)}</button>
+    <p class="panel-tip">Click a table or column name to insert it into the editor you last used.</p>
+    ${dg.tables.map((t) => `
+      <details class="panel-tbl" ${['orders', 'customers', 'shops'].includes(t.name) ? 'open' : ''}>
+        <summary><code class="ins" data-ins="${esc(t.view ? t.name : t.name)}">${esc(t.name)}</code>${t.view ? ' <span class="badge">view</span>' : ''}<span class="n" data-rowcount-short="${esc(t.name)}">${app.rowCounts?.[t.name] != null ? Number(app.rowCounts[t.name]).toLocaleString() : ''}</span></summary>
+        <div class="panel-grain">${esc(t.grain || '')}</div>
+        ${t.columns.map((c) => `<div class="panel-col" title="${esc([c.type, c.ref ? '→ ' + c.ref : '', c.note || ''].filter(Boolean).join('  ·  '))}">
+          <span class="ins ${c.name.startsWith('(') ? 'noins' : ''}" data-ins="${esc(c.name)}">${esc(c.name)}</span>${c.key ? `<b class="k ${c.key}">${c.key.toUpperCase()}</b>` : ''}
+          <span class="ty">${c.ref ? '→ ' + esc(c.ref) : esc(c.type)}</span></div>
+          ${c.note ? `<div class="panel-note">${esc(c.note)}</div>` : ''}`).join('')}
+      </details>`).join('')}`;
+  panel.querySelector('[data-act=diagram]').onclick = openDiagram;
+  panel.querySelector('.panel-thumb').onclick = openDiagram;
+  panel.querySelector('[data-act=hide]').onclick = () => { store.panel = false; save(); applyPanel(); };
+  panel.querySelectorAll('.ins:not(.noins)').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); insertIntoEditor(el.dataset.ins); }));
 }

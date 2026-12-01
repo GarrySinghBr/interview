@@ -385,3 +385,44 @@ table.tbl-cols td.nt { color: var(--muted); font-size: 12.5px; }
 .theme-btn { font-size: 17px; width: 34px; height: 34px; }
 
 .section-top { display: flex; align-items: baseline; justify-content: space-between; }
+
+/* ---------- schema side panel ---------- */
+.schema-panel { display: none; }
+@media (min-width: 1200px) {
+  .layout.panel-view.panel-on { grid-template-columns: 290px minmax(0, 1fr) 340px; }
+  .layout.panel-view.panel-on .schema-panel {
+    display: block; position: sticky; top: 56px; height: calc(100vh - 56px); overflow-y: auto;
+    border-left: 1px solid var(--border); padding: 18px 18px 40px; font-size: 13px;
+  }
+  .layout.panel-view.panel-on .main { padding-left: 40px; padding-right: 32px; }
+}
+#schemaPeekBtn.active { color: var(--accent); }
+.panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.panel-head h3 { margin: 0; font-size: 18px; }
+.panel-head .btn { padding: 4px 8px; font-size: 12.5px; }
+.panel-thumb { display: block; width: 100%; padding: 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); cursor: zoom-in; }
+.panel-thumb:hover { border-color: var(--accent); }
+.panel-thumb svg.diagram { min-width: 0; pointer-events: none; }
+.panel-tip { color: var(--faint); font-size: 12px; margin: 8px 0 12px; }
+.panel-tbl { border-top: 1px solid var(--border); padding: 6px 0; }
+.panel-tbl summary { cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 3px 0; list-style: none; }
+.panel-tbl summary::-webkit-details-marker { display: none; }
+.panel-tbl summary::before { content: "▸"; color: var(--faint); font-size: 10px; width: 10px; }
+.panel-tbl[open] summary::before { content: "▾"; }
+.panel-tbl summary code { font: 600 13px var(--mono); }
+.panel-tbl summary .n { margin-left: auto; font: 11px var(--mono); color: var(--faint); }
+.panel-grain { color: var(--muted); font-size: 12px; margin: 0 0 4px 16px; }
+.panel-col { display: flex; align-items: center; gap: 6px; margin-left: 16px; padding: 2px 0; font: 12.5px var(--mono); }
+.panel-col .ty { margin-left: auto; color: var(--faint); font-size: 11px; white-space: nowrap; }
+.panel-note { margin: 0 0 3px 16px; color: var(--faint); font-size: 11.5px; line-height: 1.4; }
+.ins { cursor: copy; border-radius: 4px; padding: 0 2px; }
+.ins:hover { background: var(--accent-soft); color: var(--accent); }
+.ins.noins { cursor: default; }
+.ins.noins:hover { background: none; color: inherit; }
+
+/* ---------- diagram overlay ---------- */
+.overlay { position: fixed; inset: 0; z-index: 50; background: rgba(20, 19, 17, .45); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.overlay[hidden] { display: none; }
+.overlay-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; width: min(1260px, 100%); max-height: 100%; display: flex; flex-direction: column; box-shadow: 0 20px 60px var(--shadow); }
+.overlay-actions { display: flex; align-items: center; gap: 6px; }
+.overlay-body { overflow: auto; padding: 16px 20px 20px; }

@@ -23,8 +23,8 @@
     <a class="brand" href="#" id="brand">SQL Interview Prep</a>
     <div class="topbar-right">
       <span class="db-status" id="dbStatus"><span class="dot"></span><span class="label">Loading database…</span></span>
-      <button class="btn ghost" id="schemaBtn">Schema</button>
-      <button class="btn ghost" id="schemaPeekBtn" title="Quick column list while you code">Columns</button>
+      <button class="btn ghost" id="schemaBtn" title="Open the schema diagram">Diagram</button>
+      <button class="btn ghost" id="schemaPeekBtn" title="Show or hide the schema panel">Columns</button>
       <button class="btn ghost" id="scratchBtn">Scratchpad</button>
       <button class="icon-btn theme-btn" id="themeBtn" aria-label="Toggle dark mode" title="Toggle dark mode"></button>
     </div>
@@ -54,6 +54,16 @@
     <main class="main" id="main">
       <div class="loading">Loading questions…</div>
     </main>
+
+    <aside class="schema-panel" id="schemaPanel" aria-label="Schema"></aside>
+  </div>
+
+  <div class="overlay" id="diagramOverlay" hidden>
+    <div class="overlay-card">
+      <div class="drawer-head"><h3>Schema diagram</h3>
+        <div class="overlay-actions"><a class="btn ghost" href="#schema" id="overlayPageLink">Open full page</a><button class="icon-btn" data-close="diagramOverlay" aria-label="Close">✕</button></div></div>
+      <div class="overlay-body" id="overlayBody"></div>
+    </div>
   </div>
 
   <div class="drawer" id="schemaDrawer" hidden>
